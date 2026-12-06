@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa de campaña Eldorado</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo de equipo, sobria y directa
+   IDEA: el plano de circuitos pegado en la pared del comando, con chinches de colores
+   PICTURE: el plano real, grande, con capas de calor y chinches
+   COLOUR and TYPE: blanco, negro, rojo señal; Archivo ancho para títulos
+   LAYOUT: plano a la izquierda, panel de carga y semáforo a la derecha; tabla abajo */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mut:light-dark(#666,#9a9a9a);--line:light-dark(#ddd,#2c2c2c);--card:light-dark(#f6f6f6,#181818);--red:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,system-ui;font-stretch:112%;font-weight:800;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:end;justify-content:space-between;padding:16px max(2vw,14px) 12px;border-top:6px solid var(--ink)}
+header h1{font-size:clamp(24px,3vw,36px)}header p{margin:2px 0 0;color:var(--mut);font-size:14px}
+#estado{font-size:13px;color:var(--mut)}#estado b{color:var(--red)}
+</style>
+<header><div><h1>Eldorado · sistema de campaña</h1><p>Uso interno del equipo. Lo que carga uno lo ven todos al instante.</p></div><div id="estado">Conectando…</div></header>
+<style>
+.tabs{display:flex;gap:4px;padding:0 max(2vw,14px);border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;background:var(--bg);z-index:1000}
+.tabs a{flex:none;padding:12px 14px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;min-height:44px}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--red)}
+.view{display:none}.view.on{display:block}
+</style>
+<nav class="tabs" id="tabs"><a href="#mapa">Mapa</a><a href="#tablero">Tablero</a><a href="#referentes">Referentes</a><a href="#agenda">Agenda</a><a href="#reclamos">Reclamos</a><a href="#escuelas" class="elec" hidden>Escuelas</a><a href="#fiscales" class="elec" hidden>Fiscales</a></nav>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0;border-top:1px solid var(--line)}
+@media(max-width:900px){.main{grid-template-columns:1fr}}
+#map{height:min(78vh,760px);min-height:420px;background:#fff}
+.side{border-left:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:14px;max-height:min(78vh,760px);overflow:auto}
+@media(max-width:900px){.side{border-left:0;max-height:none}}
+.side h2{font-size:17px;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 10px;min-height:36px;cursor:pointer;display:flex;gap:6px;align-items:center;font-size:14px}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.dot{width:11px;height:11px;border-radius:50%;flex:none;border:1px solid #0003}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label{font-size:13px;color:var(--mut);display:block;margin-bottom:2px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-height:44px}
+textarea{min-height:64px}
+.btn{border:0;background:var(--red);color:#fff;font-weight:600;padding:10px 16px;border-radius:6px;min-height:44px;cursor:pointer}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#form{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;display:none;gap:10px;flex-direction:column}
+#form.on{display:flex}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.leaflet-container{font:inherit}
+.lbl-b{transform:translate(-50%,45%);display:inline-block;cursor:pointer;background:#fff;border:1px solid #111;border-radius:4px;padding:1px 6px;font:600 12px/1.3 Archivo,system-ui,sans-serif;color:#111;white-space:nowrap;box-shadow:0 1px 3px #0004}
+.lbl-b.sel{background:#111;color:#fff}
+.lbl-b::before{display:none}
+#cpanel{display:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+#cpanel.on{display:block}
+#cpanel h2{display:flex;align-items:center;gap:8px}
+#cpanel .sw{width:18px;height:18px;border-radius:4px;border:1px solid #0003}
+.blist{list-style:none;margin:8px 0 0;padding:0}
+.blist li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:4px}
+.blist li:hover,.blist li.on{background:var(--bg)}
+.blist .ct{display:flex;gap:3px;align-items:center;font-size:12px;color:var(--mut);white-space:nowrap}
+.blist .ct .dot{width:9px;height:9px}
+.sem .n{cursor:pointer}
+.lbl-c{text-align:center;background:none;border:0;box-shadow:none;font:800 22px/1 Archivo;color:#111;text-shadow:0 0 4px #fff,0 0 4px #fff}
+</style>
+<div class="view on" id="v-mapa">
+<div class="main">
+  <div id="map" role="application" aria-label="Plano de Eldorado por circuitos"></div>
+  <aside class="side">
+    <section>
+      <h2>Capas de calor</h2>
+      <div class="chips" id="capas"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="chip" id="tgMarc" aria-pressed="true">Chinches</button>
+        <button class="chip" id="tgCirc" aria-pressed="false">Números de circuito</button>
+        <select id="fCirc" style="width:auto;flex:1" aria-label="Filtrar circuito"></select>
+      </div>
+    </section>
+    <section id="cpanel" aria-live="polite">
+      <h2><span class="sw" id="cSw"></span><span id="cTit">Circuito</span></h2>
+      <div style="font-size:13px;color:var(--mut)" id="cRes"></div>
+      <ul class="blist" id="bList"></ul>
+      <div class="row" style="margin-top:8px"><button class="btn sec" type="button" id="verTodo">Ver toda la ciudad</button></div>
+    </section>
+    <form id="form" autocomplete="off">
+      <h2 id="fTit">Nuevo punto</h2>
+      <div><label for="tipo">Tipo</label><select id="tipo"></select></div>
+      <div><label for="nombre">Nombre / título</label><input id="nombre" required maxlength="120"></div>
+      <div class="grid2">
+        <div><label for="barrio">Barrio</label><select id="barrio"></select></div>
+        <div><label for="circ">Circuito</label><select id="circ"></select></div>
+      </div>
+      <div class="grid2">
+        <div><label for="peso">Intensidad (1–5)</label><input id="peso" type="number" min="1" max="5" value="3"></div>
+        <div><label for="votos" id="lVotos">Votantes aprox.</label><input id="votos" type="number" min="0" placeholder="opcional"></div>
+      </div>
+      <div><label for="contacto">Contacto / responsable</label><input id="contacto" maxlength="120"></div>
+      <div><label for="nota">Notas</label><textarea id="nota" maxlength="800"></textarea></div>
+      <div><label for="autor">Cargado por</label><input id="autor" maxlength="60"></div>
+      <div class="row"><button class="btn" type="submit">Guardar</button><button class="btn sec" type="button" id="cancel">Cancelar</button><button class="btn sec" type="button" id="del" hidden>Borrar</button></div>
+    </form>
+    <section>
+      <h2>Semáforo por circuito</h2>
+      <p style="margin:0 0 6px;font-size:13px;color:var(--mut)">Tocá el número para ir al circuito. Prioridad = votantes + zonas flojas + reclamos − referentes − zonas fuertes. Rojo: hay que ir.</p>
+      <div id="sem"></div>
+    </section>
+  </aside>
+</div>
+
+<style>
+.sem{display:grid;grid-template-columns:30px minmax(0,1fr) 46px;gap:4px 8px;align-items:center;font-size:13px}
+.sem .n{font:800 15px Archivo;text-align:center;border-radius:4px;padding:3px 0;color:#111}
+.bar{height:16px;background:var(--card);border-radius:3px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.sem .p{text-align:right;font-weight:600;white-space:nowrap}
+.tabla{padding:18px max(2vw,14px) 40px}
+.tabla .row{justify-content:space-between;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:600}
+td.num{text-align:right;white-space:nowrap}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--card)}
+.empty{color:var(--mut);padding:18px 0}
+</style>
+<section class="tabla">
+  <div class="row"><h2 style="font-size:22px">Registros</h2>
+    <div class="row" style="flex:1;justify-content:flex-end"><input id="q" placeholder="Buscar nombre, barrio, nota…" style="max-width:320px"><button class="btn sec" id="copy">Copiar CSV</button></div></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Tipo</th><th>Nombre</th><th>Barrio</th><th>Circ.</th><th>Int.</th><th>Votantes</th><th>Contacto</th><th>Notas</th><th>Cargó</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div id="vacio" class="empty">Todavía no hay puntos. Tocá el plano en el lugar exacto para cargar el primero.</div>
+</section>
+</div>
+
+<style>
+.wrap{padding:18px max(2vw,14px) 48px;max-width:1400px}
+.head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.head h2{font-size:clamp(24px,3vw,34px)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font:800 30px/1.1 Archivo,system-ui,sans-serif;font-stretch:112%;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.al b{color:var(--red)}
+.tool{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tool input,.tool select{width:auto;flex:1 1 180px}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--card);border:1px solid var(--line)}
+.tag.r{background:#e4002b;color:#fff;border-color:#e4002b}.tag.a{background:#f59e0b;color:#111;border-color:#f59e0b}.tag.v{background:#16a34a;color:#fff;border-color:#16a34a}.tag.g{color:var(--mut)}
+.mini{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 10px;min-height:34px;cursor:pointer;font-size:13px;white-space:nowrap}
+.mini:hover{border-color:var(--ink)}
+.ov{position:fixed;inset:0;background:#0008;z-index:2000;display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
+.ov.on{display:flex}
+.dlg{background:var(--bg);color:var(--ink);border-radius:10px;width:min(640px,100%);padding:18px;display:flex;flex-direction:column;gap:12px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fgrid .w{grid-column:1/-1}
+@media(max-width:600px){.fgrid{grid-template-columns:1fr}}
+tr.prio td:first-child{box-shadow:inset 4px 0 0 var(--red)}
+h3{font-family:Archivo,system-ui;font-stretch:112%;font-weight:800;font-size:19px;margin:26px 0 8px}
+.note{font-size:13px;color:var(--mut);margin:4px 0 10px}
+</style>
+<div class="view" id="v-tablero"><div class="wrap" id="tab"></div></div>
+<div class="view" id="v-mod"><div class="wrap">
+  <div class="head"><div><h2 id="mTit"></h2><p id="mSub" class="note" style="margin:6px 0 0"></p></div><button class="btn" id="mNew">+ Nuevo</button></div>
+  <div class="kpis" id="mKpi"></div>
+  <div class="tool"><input id="mQ" placeholder="Buscar…" aria-label="Buscar"><select id="mC" aria-label="Circuito"></select><select id="mF" aria-label="Filtro"></select><button class="btn sec" id="mCopy">Copiar CSV</button></div>
+  <div class="scroll"><table class="stack"><thead id="mTh"></thead><tbody id="mTb"></tbody></table></div>
+  <div id="mVac" class="empty"></div>
+</div></div>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dTit"><form class="dlg" id="dForm" autocomplete="off">
+  <h2 id="dTit" style="font-size:22px"></h2><div class="fgrid" id="dF"></div>
+  <div class="row"><button class="btn" type="submit">Guardar</button><button class="btn sec" type="button" id="dCan">Cancelar</button><button class="btn sec" type="button" id="dDel" hidden>Borrar</button><span id="dErr" style="color:var(--red);font-size:14px"></span></div>
+</form></div>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>{
+const W=3200,H=1555.5;
+const GEO={"pos":{"34":[[0.40387,0.15497]],"38":[[0.47228,0.17576]],"76":[[0.6485,0.19794]],"33":[[0.40243,0.23877]],"6":[[0.24801,0.26525]],"29":[[0.38248,0.26391]],"27":[[0.30844,0.26869]],"32":[[0.4014,0.28029]],"4":[[0.24718,0.3061]],"37":[[0.41786,0.30504]],"31":[[0.39238,0.31274]],"39":[[0.48617,0.29083]],"40":[[0.44368,0.2946]],"5":[[0.26621,0.35167]],"1":[[0.19741,0.37327]],"2":[[0.23241,0.37759]],"36":[[0.41419,0.36824]],"28":[[0.37025,0.38755]],"30":[[0.38242,0.39252]],"3":[[0.21522,0.44868]],"18":[[0.29996,0.4641]],"10":[[0.17088,0.47854]],"19":[[0.31877,0.47943]],"20":[[0.33205,0.4834]],"16":[[0.24388,0.54079]],"17":[[0.264,0.53149]],"23":[[0.30018,0.55486]],"44":[[0.36655,0.5652]],"13":[[0.15277,0.5738]],"45":[[0.38315,0.5652]],"46":[[0.40061,0.56275]],"70":[[0.54546,0.30727]],"50":[[0.45715,0.50546]],"48":[[0.43344,0.53699]],"47":[[0.44834,0.52736]],"82":[[0.74663,0.3297]],"72":[[0.60179,0.36543]],"80":[[0.71275,0.35203]],"73":[[0.61449,0.36626]],"78":[[0.6356,0.37507]],"89":[[0.80824,0.37986]],"55":[[0.56894,0.44944]],"81":[[0.70179,0.45476]],"56":[[0.58531,0.46859]],"61":[[0.62621,0.51789]],"43":[[0.4191,0.56275]],"64":[[0.67352,0.56415]],"99":[[0.86639,0.4563]],"83":[[0.74243,0.46726]],"60":[[0.61514,0.47776]],"57":[[0.59411,0.51177]],"49":[[0.50262,0.51372],[0.47804,0.42795]],"63":[[0.6535,0.49758]],"85":[[0.788,0.47262]],"91":[[0.73648,0.50949]],"90":[[0.73147,0.56619]],"92":[[0.76122,0.56069]],"95":[[0.87353,0.4804]],"93":[[0.78599,0.51846]],"58":[[0.55997,0.57999]],"52":[[0.51531,0.64016]],"24":[[0.28039,0.68164]],"75":[[0.65322,0.30163]],"79":[[0.65866,0.43473]],"54":[[0.55172,0.44162]],"21":[[0.34056,0.58754]],"11":[[0.15636,0.63709]],"84":[[0.77839,0.29173]],"87":[[0.79958,0.39606]],"86":[[0.81158,0.40007]],"88":[[0.8,0.4181]],"15":[[0.20351,0.50077]],"14":[[0.1249,0.52458]],"69":[[0.53055,0.31978]],"74":[[0.63361,0.30251]],"41":[[0.46709,0.38717]],"35":[[0.40181,0.39067]],"25":[[0.30082,0.41591]],"7":[[0.15778,0.42669]],"71":[[0.57179,0.29362]],"42B":[[0.50536,0.29553]],"26":[[0.32937,0.33322]],"77":[[0.67951,0.28254]],"59":[[0.55234,0.64701]],"62":[[0.62168,0.61045]],"65":[[0.65345,0.63286]],"66":[[0.6869,0.63985]],"94":[[0.76264,0.67865]],"22":[[0.30382,0.69071]],"97":[[0.83025,0.72232]],"12":[[0.17208,0.74104]],"67":[[0.6832,0.78638]],"98":[[0.79904,0.81441]],"53":[[0.88244,0.84812]],"96":[[0.9632,0.84369]]},"cen":{"5":[0.49164,0.18002],"1":[0.20653,0.33287],"4":[0.35379,0.37006],"8":[0.53101,0.46504],"7":[0.40395,0.50571],"3":[0.32571,0.5426],"10":[0.57532,0.34417],"2":[0.17822,0.64935],"11":[0.76465,0.36096],"12":[0.8138,0.42554],"13":[0.75494,0.52358],"14":[0.89301,0.47102],"6":[0.47902,0.34039],"9":[0.57082,0.62242]},"poly":{"1":[[[0.2859,0.2785],[0.2509,0.2791],[0.2503,0.2476],[0.2447,0.2476],[0.245,0.2772],[0.2366,0.2785],[0.2366,0.3383],[0.2225,0.3383],[0.2222,0.3363],[0.2147,0.3357],[0.2147,0.3151],[0.2181,0.3145],[0.2181,0.31],[0.2134,0.3023],[0.2131,0.2797],[0.1841,0.2804],[0.1847,0.3871],[0.1247,0.3891],[0.1253,0.4386],[0.1378,0.4418],[0.1388,0.4695],[0.1306,0.4855],[0.1306,0.4881],[0.1388,0.4952],[0.1594,0.4913],[0.1762,0.4817],[0.1872,0.4791],[0.2391,0.4502],[0.2434,0.4502],[0.2466,0.4463],[0.2725,0.4322],[0.2859,0.4315]]],"2":[[[0.1163,0.5093],[0.1206,0.6006],[0.1263,0.6019],[0.1259,0.6868],[0.0966,0.699],[0.0775,0.7003],[0.0762,0.7338],[0.1166,0.7215],[0.12,0.7177],[0.1406,0.7113],[0.1409,0.7299],[0.1303,0.7685],[0.205,0.7672],[0.2003,0.7473],[0.2003,0.7395],[0.2059,0.692],[0.2056,0.6643],[0.1991,0.6322],[0.2009,0.6039],[0.1947,0.5646],[0.1603,0.5846],[0.1562,0.5846],[0.1534,0.5762],[0.1522,0.5614],[0.1484,0.5524],[0.1478,0.5402],[0.1416,0.5042],[0.1369,0.5003],[0.1294,0.5003]],[[0.2866,0.4373],[0.2709,0.4386],[0.2403,0.4572],[0.2319,0.4598],[0.1847,0.4855],[0.1944,0.5473],[0.2013,0.5447],[0.2213,0.5299],[0.2253,0.5318],[0.2381,0.6077],[0.2381,0.6141],[0.2369,0.6148],[0.2369,0.7183],[0.2444,0.7183],[0.2472,0.7113],[0.2503,0.71],[0.2712,0.7138],[0.2709,0.6418],[0.2869,0.6412]]],"3":[[[0.2734,0.6457],[0.2731,0.6688],[0.2719,0.6695],[0.2719,0.6791],[0.2731,0.6797],[0.2731,0.7145],[0.3153,0.7145],[0.315,0.6842],[0.2878,0.6842],[0.2875,0.6457]],[[0.2891,0.4367],[0.2891,0.5749],[0.3113,0.5749],[0.3113,0.5621],[0.3141,0.5614],[0.3119,0.5511],[0.3119,0.5344],[0.3222,0.5338],[0.3225,0.5395],[0.3266,0.5408],[0.3266,0.5479],[0.3206,0.5492],[0.3206,0.5537],[0.3291,0.5556],[0.3291,0.5698],[0.3203,0.5691],[0.3203,0.5736],[0.3297,0.5749],[0.3297,0.6437],[0.3559,0.6437],[0.3559,0.4373]]],"4":[[[0.3744,0.2469],[0.3747,0.2913],[0.3966,0.2913],[0.3962,0.274],[0.3891,0.2733],[0.3887,0.2469]],[[0.3906,0.1936],[0.3912,0.2013],[0.3953,0.2019],[0.3953,0.2084],[0.3919,0.2096],[0.3922,0.2244],[0.4062,0.2225],[0.4066,0.2328],[0.4078,0.2328],[0.4081,0.2199],[0.4125,0.2193],[0.4119,0.2354],[0.4069,0.236],[0.4069,0.2476],[0.4134,0.2489],[0.4156,0.2553],[0.4228,0.2572],[0.4216,0.2527],[0.4166,0.2489],[0.4175,0.2283],[0.4213,0.2277],[0.4213,0.2206],[0.4169,0.2199],[0.4163,0.2026],[0.4134,0.2039],[0.4131,0.2109],[0.4078,0.2103],[0.4081,0.1961],[0.4153,0.1942],[0.4163,0.1852],[0.4209,0.1852],[0.4206,0.1723],[0.4156,0.1723],[0.4153,0.1794],[0.4084,0.1801],[0.4081,0.1878],[0.4012,0.1884],[0.4009,0.1987],[0.3975,0.1981],[0.3975,0.191]],[[0.3034,0.1492],[0.3044,0.2855],[0.3216,0.2855],[0.3222,0.4135],[0.3091,0.4141],[0.3063,0.4071],[0.2997,0.4071],[0.2963,0.4141],[0.2875,0.4154],[0.2875,0.4315],[0.3613,0.4296],[0.3759,0.4412],[0.3812,0.4412],[0.3881,0.4347],[0.3891,0.4264],[0.3925,0.4264],[0.3928,0.4148],[0.3991,0.4148],[0.3987,0.4264],[0.4037,0.4251],[0.4047,0.4006],[0.3984,0.4013],[0.3981,0.3968],[0.3959,0.3994],[0.3894,0.3968],[0.3884,0.3595],[0.3753,0.3601],[0.3747,0.3723],[0.3613,0.3704],[0.3609,0.3473],[0.3566,0.3473],[0.3563,0.337],[0.3541,0.3363],[0.3544,0.2617],[0.3194,0.2617],[0.3187,0.1492]]],"5":[[[0.5394,0.119],[0.4263,0.119],[0.4259,0.1402],[0.39,0.1421],[0.3906,0.2695],[0.3984,0.2701],[0.3984,0.2952],[0.375,0.2958],[0.3753,0.3299],[0.3987,0.3286],[0.3991,0.3595],[0.3909,0.3601],[0.3906,0.4289],[0.3941,0.427],[0.4059,0.4283],[0.4062,0.4116],[0.4153,0.4116],[0.4153,0.3756],[0.4238,0.3749],[0.4238,0.3563],[0.4066,0.3563],[0.4062,0.3395],[0.4353,0.3395],[0.4363,0.2547],[0.5169,0.2553]]],"6":[[[0.5153,0.2611],[0.4747,0.2617],[0.4734,0.3608],[0.4697,0.3601],[0.4697,0.3415],[0.4637,0.3402],[0.4637,0.3267],[0.4606,0.3267],[0.4603,0.3318],[0.4497,0.3312],[0.4497,0.3125],[0.4566,0.3113],[0.4566,0.2617],[0.4378,0.2617],[0.4378,0.3415],[0.4075,0.3428],[0.4075,0.3537],[0.4256,0.3543],[0.425,0.3768],[0.4166,0.3794],[0.4166,0.4129],[0.4075,0.4135],[0.4084,0.4289],[0.4131,0.4328],[0.4131,0.4418],[0.4175,0.4418],[0.4203,0.4727],[0.4322,0.4727],[0.4422,0.4688],[0.4472,0.463],[0.4478,0.4585],[0.4506,0.4559],[0.4559,0.4405],[0.4584,0.4405],[0.4584,0.4334],[0.46,0.4328],[0.46,0.4277],[0.47,0.4032],[0.4697,0.3666],[0.4734,0.3672],[0.4747,0.373],[0.4747,0.3955],[0.4847,0.3904],[0.485,0.3878],[0.4934,0.382],[0.4934,0.3794],[0.4966,0.3749],[0.4966,0.3711],[0.4997,0.3691],[0.5084,0.3177],[0.5084,0.3068],[0.5153,0.2675]]],"7":[[[0.4934,0.3949],[0.4909,0.3929],[0.4759,0.4064],[0.4691,0.4206],[0.4691,0.4238],[0.4612,0.4379],[0.4587,0.4482],[0.4575,0.4617],[0.4537,0.4682],[0.4456,0.4752],[0.4344,0.4804],[0.4234,0.4817],[0.4203,0.4791],[0.4169,0.4662],[0.4153,0.445],[0.4103,0.4373],[0.3959,0.436],[0.3928,0.4379],[0.3853,0.4502],[0.3794,0.4502],[0.3759,0.4469],[0.3719,0.4469],[0.3716,0.4431],[0.365,0.4373],[0.3584,0.4367],[0.3578,0.6058],[0.3919,0.6064],[0.3922,0.6148],[0.3937,0.6148],[0.4019,0.6051],[0.425,0.6051],[0.4259,0.5749],[0.4453,0.5743],[0.4584,0.5331],[0.4587,0.5273],[0.4644,0.5132],[0.4672,0.5003],[0.4691,0.4984],[0.4856,0.4457],[0.4938,0.4077]]],"8":[[[0.58,0.4103],[0.5584,0.4071],[0.5581,0.4051],[0.5397,0.4045],[0.5375,0.4084],[0.5169,0.4122],[0.5138,0.4109],[0.5059,0.3981],[0.5038,0.3974],[0.5006,0.4032],[0.495,0.4392],[0.4534,0.5704],[0.4534,0.5736],[0.4956,0.5736],[0.4956,0.7145],[0.5281,0.7145],[0.5284,0.5743],[0.5353,0.5736],[0.5359,0.5659],[0.5575,0.5659],[0.5581,0.5254],[0.565,0.5248],[0.5653,0.564],[0.5872,0.5646],[0.5872,0.5209],[0.5891,0.5203],[0.5894,0.4418],[0.5872,0.4412],[0.5872,0.4167]]],"9":[[[0.7172,0.5486],[0.7028,0.5486],[0.7028,0.6341],[0.7116,0.6315],[0.7172,0.627]],[[0.5913,0.4206],[0.5909,0.5666],[0.5647,0.5672],[0.5631,0.564],[0.5641,0.5286],[0.5587,0.5286],[0.5594,0.5582],[0.5581,0.5678],[0.5372,0.5678],[0.5363,0.5788],[0.5306,0.5788],[0.5303,0.7138],[0.5925,0.7125],[0.5953,0.7074],[0.5962,0.7016],[0.5966,0.6296],[0.6331,0.6296],[0.6334,0.6534],[0.6672,0.654],[0.6675,0.8907],[0.6994,0.892],[0.6991,0.5871],[0.6625,0.5865],[0.6481,0.5794],[0.6406,0.5788],[0.6403,0.5228],[0.6681,0.5209],[0.6681,0.4836],[0.6628,0.4785],[0.6569,0.4675],[0.6466,0.4399],[0.6309,0.4379],[0.6306,0.4521],[0.6328,0.4534],[0.6328,0.4746],[0.6281,0.4772],[0.6262,0.4862],[0.62,0.4881],[0.62,0.4302],[0.6144,0.4225],[0.6081,0.4186],[0.5988,0.4219]]],"10":[[[0.6453,0.4116],[0.6456,0.4334],[0.6522,0.4424],[0.6538,0.4502],[0.6637,0.472],[0.6706,0.4785],[0.6859,0.4791],[0.6863,0.4193],[0.7113,0.4193],[0.7113,0.4135],[0.6987,0.4135],[0.6981,0.4051],[0.695,0.4051],[0.6944,0.4141],[0.6841,0.4135],[0.6834,0.3871],[0.6744,0.3871],[0.6744,0.4193],[0.6734,0.4206],[0.6531,0.4212],[0.6525,0.4096],[0.6462,0.4096]],[[0.7,0.2617],[0.6631,0.2617],[0.6628,0.1814],[0.6334,0.1814],[0.6331,0.2617],[0.5978,0.2611],[0.5975,0.2392],[0.5628,0.2379],[0.5522,0.2418],[0.5519,0.2624],[0.5459,0.2624],[0.5453,0.2605],[0.5238,0.2611],[0.5059,0.373],[0.5091,0.3865],[0.5241,0.4019],[0.5406,0.3974],[0.5797,0.4019],[0.595,0.4148],[0.6125,0.4141],[0.6284,0.4315],[0.6391,0.4322],[0.6394,0.3582],[0.695,0.3595],[0.6953,0.3633],[0.7003,0.3627]]],"11":[[[0.7025,0.2785],[0.7025,0.4],[0.7087,0.4026],[0.7081,0.418],[0.7128,0.4186],[0.7128,0.4296],[0.7084,0.4302],[0.7081,0.4244],[0.6884,0.4244],[0.6884,0.4791],[0.7084,0.4791],[0.7356,0.4849],[0.77,0.483],[0.7816,0.492],[0.7959,0.492],[0.7956,0.4431],[0.7941,0.4418],[0.7941,0.2785],[0.7366,0.2785],[0.7362,0.4045],[0.7322,0.4026],[0.7172,0.4039],[0.7172,0.2785]]],"12":[[[0.8053,0.3736],[0.805,0.3878],[0.7963,0.3878],[0.7963,0.4386],[0.8028,0.4424],[0.8034,0.4508],[0.8047,0.4508],[0.805,0.4424],[0.8116,0.4431],[0.8119,0.4579],[0.8131,0.4579],[0.8134,0.4431],[0.82,0.4418],[0.8206,0.4514],[0.8219,0.4514],[0.8222,0.4469],[0.8259,0.4469],[0.8281,0.4379],[0.8259,0.4373],[0.8259,0.4309],[0.8275,0.4296],[0.8275,0.427],[0.8237,0.4264],[0.8234,0.4148],[0.8284,0.4141],[0.8284,0.4116],[0.8219,0.4109],[0.8219,0.4013],[0.8231,0.3981],[0.8203,0.3942],[0.8203,0.3878],[0.8113,0.3878],[0.8109,0.3736]]],"13":[[[0.7028,0.4862],[0.7028,0.5434],[0.7181,0.5434],[0.7194,0.5453],[0.7188,0.5801],[0.7328,0.5801],[0.7684,0.5884],[0.7688,0.5492],[0.8028,0.5543],[0.8028,0.4971],[0.7831,0.4984],[0.7681,0.4894],[0.7459,0.4926],[0.7438,0.4894],[0.715,0.4894]]],"14":[[[0.8378,0.708],[0.8225,0.7087],[0.8228,0.7814],[0.8259,0.7814],[0.8263,0.7556],[0.8378,0.755]],[[0.8031,0.708],[0.7984,0.708],[0.7884,0.7299],[0.7884,0.9138],[0.8031,0.9138]],[[0.7534,0.5923],[0.7531,0.7241],[0.7791,0.7228],[0.7788,0.7003],[0.7756,0.6984],[0.7759,0.5968]]]}};
+const TIPOS=[
+ {k:'ref',n:'Referente barrial',c:'#2563eb',s:-1},
+ {k:'obra',n:'Obra importante',c:'#f59e0b',s:0},
+ {k:'floja',n:'Zona floja',c:'#e4002b',s:1},
+ {k:'vot',n:'Concentración de votantes',c:'#7c3aed',s:1},
+ {k:'fuerte',n:'Zona fuerte',c:'#16a34a',s:-1},
+ {k:'reclamo',n:'Reclamo / necesidad vecinal',c:'#db2777',s:1},
+ {k:'escuela',n:'Escuela de votación (fiscales)',c:'#0f172a',s:0},
+ {k:'aliado',n:'Institución aliada (club, iglesia, comedor)',c:'#0d9488',s:-1},
+ {k:'evento',n:'Evento / timbreo realizado',c:'#a16207',s:-1}];
+const TT=Object.fromEntries(TIPOS.map(t=>[t.k,t]));
+const CC=['','#f5a623','#f2dc5d','#6aa84f','#1b8a7a','#3d8fd6','#6b4fd8','#9b6be0','#7ec8f0','#7fd68f','#f3a35b','#b56060','#f08a4b','#e0335a','#f6b6c8'];
+const B={1:'1 Lomas del Paraná|2 Gildi|3 El Porvenir Georgia|4 Guaraní|5 1° de Mayo|6 14 de Febrero|7 Paticuá|8 Caburei|9 Gardes',2:'10 Elena 1-2-3|11 Pinares|12 9 de Julio|13 Parque Schwelm|14 Bernin|15 Antiguo Centro|16 Primavera',3:'17 Christiansen|18 Giachino|19 20 de Junio|20 Gruber|21 Kholer|22 Citricultor|23 El Fundador',4:'24 Universitario|25 San Martín|26 Oeste|27 Parque Residencial|28 Loma Linda|29 Kirchner',5:'30 El Tucán|31 Los Pinos|32 Los Lapachos|33 San Cayetano Autódromo|34 Santa Rosa Ex Antena|35 San Antonio|38 (sin nombre en plano)',6:'36 Picada 9 B Noller|37 Cristo Redentor|39 La Colina|40 100 Viviendas|41 Las Araucarias|42 60 Viviendas|42B Ntra. Sra. de Fátima',7:'43 Amistad|44 Avanti|45 Bompadre|46 Iberia|47 Sauer|48 Durián|49 6 de Noviembre|50 25 de Noviembre / 25 de Mayo',8:'51 El Colono|52 Sarmiento|53 Roulet|54 Riedel|55 Doglio|56 Polonia',9:'57 Caffetti|58 Santo Domingo|59 8 de Diciembre|60 Virgen del Rosario|61 Central|62 Lomas del Mirador|63 Enwald|64 Eldorado I Guacurarí|65 Eriksen|66 El Ceibo|67 Esperanza|68 Ziegler',10:'69 Gedde|70 Natch|71 Koch|72 Malvinas|73 Belgrano|74 Scholler|75 Paso Salto|76 Tungales|77 Paraíso|78 Jardín|79 Nuevo Esperanza',11:'80 Itatí|81 Alemania|82 Loteo Zarza Barrio PY|83 Las Rosas|84 Ciudad del Trabajo|85 San Ignacio',12:'86 Eldorado III y IV|87 Eld V|88 Eld VI|89 Eld IX',13:'90 Tupá Cherú|91 Las Lomas|92 Las Orquídeas|93 San Miguel',14:'94 San Juan|95 Barrio Parque Km 11|96 Km 18|97 Somrau Km 14|98 Jossi|99 Eldorado 2'};
+const BAR=[];for(const c in B)for(const b of B[c].split('|'))BAR.push({b,c:+c,n:b.split(' ')[0]});
+const BN=Object.fromEntries(BAR.map(x=>[x.n,x]));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+let PTS=[],db=null,col=null,editId=null,pend=null,soloLocal=false;
+const on=new Set(TIPOS.map(t=>t.k));let showM=true,showC=false,fC=0;
+try{const a=localStorage.getItem('autor');if(a)$('autor').value=a}catch(e){}
+
+// selects
+$('tipo').innerHTML=TIPOS.map(t=>`<option value="${t.k}">${t.n}</option>`).join('');
+$('barrio').innerHTML='<option value="">— elegir —</option>'+Object.keys(B).map(c=>`<optgroup label="Circuito ${c}">`+BAR.filter(x=>x.c==c).map(x=>`<option value="${esc(x.b)}">${esc(x.b)}</option>`).join('')+'</optgroup>').join('');
+$('circ').innerHTML=Object.keys(B).map(c=>`<option value="${c}">Circuito ${c}</option>`).join('');
+$('fCirc').innerHTML='<option value="0">Todos los circuitos</option>'+Object.keys(B).map(c=>`<option value="${c}">Solo circuito ${c}</option>`).join('');
+$('barrio').onchange=()=>{const x=BAR.find(x=>x.b===$('barrio').value);if(x)$('circ').value=x.c};
+
+// mapa
+const map=L.map('map',{crs:L.CRS.Simple,minZoom:-2,maxZoom:4,zoomSnap:.5,zoomDelta:.5,attributionControl:false});
+const bnd=[[-H,0],[0,W]];
+L.tileLayer('tiles/{z}/{x}/{y}.jpg',{tileSize:512,minZoom:-2,maxZoom:4,minNativeZoom:-2,maxNativeZoom:2,bounds:bnd,noWrap:true,keepBuffer:3}).addTo(map);
+map.fitBounds(bnd);map.setMaxBounds([[-H-300,-300],[300,W+300]]);
+const ll=(fx,fy)=>[-fy*H,fx*W];
+const cLay=L.layerGroup();
+for(const c in GEO.cen){const [x,y]=GEO.cen[c];L.marker(ll(x,y),{icon:L.divIcon({className:'lbl-c',html:String(c),iconSize:[30,24],iconAnchor:[15,12]}),interactive:false}).addTo(cLay)}
+// límites de circuito y velo
+const polyLL=c=>(GEO.poly[c]||[]).map(r=>r.map(p=>ll(p[0],p[1])));
+const outline=L.layerGroup().addTo(map);let velo=null;
+function cbounds(c){const pts=[];for(const r of GEO.poly[c]||[])for(const p of r)pts.push(p);for(const n in GEO.pos)if(BN[n]?.c===c)for(const p of GEO.pos[n])if(p[0]<.86)pts.push(p);
+ if(!pts.length)return null;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const pad=.012;return L.latLngBounds(ll(Math.min(...xs)-pad,Math.max(...ys)+pad),ll(Math.max(...xs)+pad,Math.min(...ys)-pad))}
+// etiquetas de barrio
+const bLay=L.layerGroup().addTo(map);let selB='';
+function etiquetas(){bLay.clearLayers();const z=map.getZoom();
+ for(const n in GEO.pos){const x=BN[n];if(!x)continue;if(fC?x.c!==fC:z<1)continue;
+  for(const p of GEO.pos[n]){if(p[0]>.86)continue;const el=document.createElement('div');el.className='lbl-b'+(selB===x.b?' sel':'');el.textContent=x.b;
+   const m=L.marker(ll(p[0],p[1]),{icon:L.divIcon({className:'',html:el,iconSize:null,iconAnchor:[0,0]}),keyboard:false}).addTo(bLay);
+   m.on('click',e=>{L.DomEvent.stop(e);elegirBarrio(x.b,false)})}}}
+map.on('zoomend',etiquetas);
+const mLay=L.layerGroup().addTo(map);let heat=null;
+map.on('click',e=>{const fx=e.latlng.lng/W,fy=-e.latlng.lat/H;if(fx<0||fx>1||fy<0||fy>1)return;
+ let nb=null,bd=1e9;for(const n in GEO.pos){const x=BN[n];if(!x||(fC&&x.c!==fC))continue;for(const p of GEO.pos[n]){if(p[0]>.86)continue;const d=(p[0]-fx)**2+((p[1]-fy)*.49)**2;if(d<bd){bd=d;nb=x}}}
+ abrir(null,{fx,fy,circ:nb?nb.c:(fC||1),barrio:nb&&bd<.0016?nb.b:(selB||'')})});
+
+function abrir(p,base){editId=p?p.id:null;pend=p?{fx:p.fx,fy:p.fy}:{fx:base.fx,fy:base.fy};
+ $('fTit').textContent=p?'Editar punto':'Nuevo punto';$('del').hidden=!p;
+ $('tipo').value=p?.tipo||$('tipo').value||'ref';$('nombre').value=p?.nombre||'';$('barrio').value=p?p.barrio||'':(base.barrio||'');
+ $('circ').value=String(p?.circ||base.circ);$('peso').value=p?.peso||3;$('votos').value=p?.votos??'';
+ $('contacto').value=p?.contacto||'';$('nota').value=p?.nota||'';if(p?.autor)$('autor').value=p.autor;
+ $('form').classList.add('on');$('nombre').focus();$('form').scrollIntoView({block:'nearest'})}
+const cerrar=()=>{$('form').classList.remove('on');editId=null;pend=null};
+$('cancel').onclick=cerrar;
+
+$('form').onsubmit=async e=>{e.preventDefault();if(!pend)return;
+ const d={tipo:$('tipo').value,nombre:$('nombre').value.trim(),barrio:$('barrio').value,circ:+$('circ').value,peso:Math.min(5,Math.max(1,+$('peso').value||3)),votos:$('votos').value===''?null:+$('votos').value,contacto:$('contacto').value.trim(),nota:$('nota').value.trim(),autor:$('autor').value.trim(),fx:pend.fx,fy:pend.fy,fecha:new Date().toLocaleString('es-AR')};
+ try{localStorage.setItem('autor',d.autor)}catch(_){}
+ const id=editId||('p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+ try{if(col)await col.doc(id).set(d);else{const i=PTS.findIndex(x=>x.id===id);if(i>=0)PTS[i]={id,...d};else PTS.push({id,...d});guardarLocal();pintar()}cerrar()}
+ catch(err){estado(err.code==='quota_exceeded'?'<b>Se llenó la base.</b> Borrá puntos viejos.':'<b>No se pudo guardar</b> ('+esc(err.code||'error')+'). Tal vez tu acceso es solo lectura.')}};
+$('del').onclick=async()=>{if(!editId)return;const b=$('del');if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro? Tocá otra vez';setTimeout(()=>{b.dataset.ok='';b.textContent='Borrar'},3000);return}
+ b.dataset.ok='';b.textContent='Borrar';
+ try{if(col)await col.doc(editId).delete();else{PTS=PTS.filter(x=>x.id!==editId);guardarLocal();pintar()}cerrar()}catch(err){estado('<b>No se pudo borrar.</b>')}};
+
+// capas
+function chips(){$('capas').innerHTML=TIPOS.map(t=>`<button class="chip" data-k="${t.k}" aria-pressed="${on.has(t.k)}"><span class="dot" style="background:${t.c}"></span>${t.n} <b data-n="${t.k}"></b></button>`).join('')}
+chips();
+$('capas').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;on.has(k)?on.delete(k):on.add(k);b.setAttribute('aria-pressed',on.has(k));pintar()};
+$('tgMarc').onclick=e=>{showM=!showM;e.currentTarget.setAttribute('aria-pressed',showM);pintar()};
+$('tgCirc').onclick=e=>{showC=!showC;e.currentTarget.setAttribute('aria-pressed',showC);showC?cLay.addTo(map):cLay.remove()};
+$('fCirc').onchange=e=>selC(+e.target.value);
+$('verTodo').onclick=()=>selC(0);
+function selC(c){fC=c;selB='';$('fCirc').value=String(c);outline.clearLayers();if(velo){map.removeLayer(velo);velo=null}
+ if(c){const holes=polyLL(c);if(holes.length){velo=L.polygon([[[-H-3000,-3000],[-H-3000,W+3000],[3000,W+3000],[3000,-3000]],...holes],{stroke:false,fillColor:'#000',fillOpacity:.38,interactive:false}).addTo(map);
+   L.polygon(holes,{color:'#111',weight:3,fill:false,interactive:false}).addTo(outline)}
+  const bb=cbounds(c);if(bb)map.flyToBounds(bb,{duration:.6,maxZoom:2})}
+ else map.flyToBounds(bnd,{duration:.6});
+ pintar();etiquetas();panel()}
+function elegirBarrio(b,zoom){selB=selB===b?'':b;const x=BAR.find(y=>y.b===b);if(x&&fC!==x.c){selC(x.c);selB=b}
+ if(selB){const n=x?.n;const p=n&&GEO.pos[n]?.find(q=>q[0]<.86);if(p&&selB)map.flyTo(ll(p[0],p[1]),Math.max(map.getZoom(),1.5),{duration:.5})}
+ $('q').value=selB||'';etiquetas();panel();tabla()}
+function panel(){const on_=!!fC;$('cpanel').classList.toggle('on',on_);if(!on_)return;
+ $('cTit').textContent='Circuito '+fC;$('cSw').style.background=CC[fC];
+ const ps=PTS.filter(p=>p.circ===fC);const bs=BAR.filter(x=>x.c===fC);
+ $('cRes').textContent=bs.length+' barrios · '+ps.length+' puntos cargados'+(ps.filter(p=>!p.barrio).length?' ('+ps.filter(p=>!p.barrio).length+' sin barrio)':'');
+ $('bList').innerHTML=bs.map(x=>{const q=ps.filter(p=>p.barrio===x.b);const cnt=TIPOS.map(t=>[t,q.filter(p=>p.tipo===t.k).length]).filter(a=>a[1]);
+  return `<li data-b="${esc(x.b)}" class="${selB===x.b?'on':''}" tabindex="0"><span>${esc(x.b)}${GEO.pos[x.n]?.some(q=>q[0]<.86)?'':' <small style="color:var(--mut)">(sin ubicar)</small>'}</span><span class="ct">${cnt.length?cnt.map(([t,n])=>`<span class="dot" style="background:${t.c}" title="${t.n}"></span>${n}`).join(' '):'sin datos'}</span></li>`}).join('')}
+$('bList').onclick=e=>{const li=e.target.closest('[data-b]');if(li)elegirBarrio(li.dataset.b)};
+$('bList').onkeydown=e=>{if(e.key==='Enter'){const li=e.target.closest('[data-b]');if(li)elegirBarrio(li.dataset.b)}};
+$('sem').onclick=e=>{const n=e.target.closest('[data-c]');if(n)selC(+n.dataset.c)};
+$('q').oninput=()=>tabla();
+function vis(){return PTS.filter(p=>on.has(p.tipo)&&(!fC||p.circ===fC))}
+function pintar(){
+ const v=vis();mLay.clearLayers();if(heat){map.removeLayer(heat);heat=null}
+ if(v.length&&L.heatLayer){heat=L.heatLayer(v.map(p=>[...ll(p.fx,p.fy),p.tipo==='vot'&&p.votos?Math.min(1,.3+p.votos/800):p.peso/5]),{radius:38,blur:30,maxZoom:1,minOpacity:.25}).addTo(map)}
+ if(showM)for(const p of v){const t=TT[p.tipo]||TIPOS[0];
+  const m=L.circleMarker(ll(p.fx,p.fy),{radius:5+p.peso,color:'#fff',weight:2,fillColor:t.c,fillOpacity:.95}).addTo(mLay);
+  const box=document.createElement('div');const h=document.createElement('b');h.textContent=p.nombre||t.n;const s=document.createElement('div');s.style.fontSize='12px';s.textContent=`${t.n} · ${p.barrio||'sin barrio'} · Circ. ${p.circ}`;const n=document.createElement('div');n.style.fontSize='12px';n.textContent=p.nota||'';const bt=document.createElement('button');bt.className='btn sec';bt.style.cssText='min-height:32px;padding:4px 10px;margin-top:6px';bt.textContent='Editar';bt.onclick=()=>{map.closePopup();abrir(p)};box.append(h,s,n,bt);m.bindPopup(box)}
+ for(const t of TIPOS){const el=document.querySelector(`[data-n="${t.k}"]`);if(el)el.textContent=PTS.filter(p=>p.tipo===t.k).length||''}
+ semaforo();tabla();panel()}
+
+function semaforo(){
+ const rows=Object.keys(B).map(c=>{c=+c;const ps=PTS.filter(p=>p.circ===c);const sum=k=>ps.filter(p=>p.tipo===k).reduce((a,p)=>a+p.peso,0);
+  const pos=sum('vot')+sum('floja')+sum('reclamo'),neg=sum('ref')+sum('fuerte')+sum('aliado')+sum('evento');return{c,pos,neg,pr:pos-neg,n:ps.length,refs:ps.filter(p=>p.tipo==='ref').length}});
+ const mx=Math.max(1,...rows.map(r=>r.pos+r.neg));
+ $('sem').innerHTML='<div class="sem">'+rows.map(r=>{const col=!r.n?'var(--mut)':r.pr>3?'#e4002b':r.pr>0?'#f59e0b':'#16a34a';
+  return `<div class="n" data-c="${r.c}" role="button" tabindex="0" title="Ir al circuito ${r.c}" style="background:${CC[r.c]}">${r.c}</div><div class="bar" title="Presión ${r.pos} · Cobertura ${r.neg}"><i style="width:${r.neg/mx*100}%;background:#16a34a"></i><i style="width:${r.pos/mx*100}%;background:#e4002b"></i></div><div class="p" style="color:${col}">${r.n?(r.pr>0?'+':'')+r.pr:'—'}</div>`}).join('')+'</div><p style="font-size:12px;color:var(--mut);margin:6px 0 0">Verde: cobertura (referentes, aliados, eventos, zonas fuertes). Rojo: presión (votantes, zonas flojas, reclamos). “—” = circuito sin relevar.</p>'}
+
+function filas(){const q=$('q').value.toLowerCase().trim();return vis().filter(p=>!q||[p.nombre,p.barrio,p.nota,p.contacto,p.autor,TT[p.tipo]?.n].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.circ-b.circ||(a.tipo>b.tipo?1:-1))}
+function tabla(){const f=filas();$('vacio').style.display=f.length?'none':'block';
+ $('tb').innerHTML=f.map(p=>`<tr data-id="${esc(p.id)}"><td><span class="dot" style="display:inline-block;background:${(TT[p.tipo]||TIPOS[0]).c}"></span> ${esc((TT[p.tipo]||{}).n)}</td><td>${esc(p.nombre)}</td><td>${esc(p.barrio)}</td><td class="num">${esc(p.circ)}</td><td class="num">${esc(p.peso)}</td><td class="num">${p.votos==null?'':esc(p.votos)}</td><td>${esc(p.contacto)}</td><td>${esc(p.nota)}</td><td>${esc(p.autor)}</td></tr>`).join('')}
+$('tb').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;const p=PTS.find(x=>x.id===tr.dataset.id);if(p){map.setView(ll(p.fx,p.fy),1);abrir(p)}};
+$('copy').onclick=async()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=['tipo,nombre,barrio,circuito,intensidad,votantes,contacto,notas,cargado_por,fecha,x,y',...filas().map(p=>[TT[p.tipo]?.n,p.nombre,p.barrio,p.circ,p.peso,p.votos,p.contacto,p.nota,p.autor,p.fecha,p.fx.toFixed(4),p.fy.toFixed(4)].map(q).join(','))].join('\n');
+ try{await navigator.clipboard.writeText(csv);$('copy').textContent='¡Copiado!'}catch(_){$('copy').textContent='No se pudo copiar'}setTimeout(()=>$('copy').textContent='Copiar CSV',2000)};
+
+function estado(h){$('estado').innerHTML=h}
+function guardarLocal(){try{localStorage.setItem('pts',JSON.stringify(PTS))}catch(_){}}
+function modoLocal(){soloLocal=true;try{PTS=JSON.parse(localStorage.getItem('pts')||'[]')}catch(_){PTS=[]}estado('<b>Modo local:</b> lo que cargues queda solo en este dispositivo.');pintar()}
+// ===== Módulos =====
+const HOY=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const DIAS=f=>f?Math.round((new Date(HOY()+'T12:00')-new Date(f+'T12:00'))/864e5):null;
+const FMT=f=>f?f.split('-').reverse().join('/'):'';
+const LUNES=()=>{const d=new Date();const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const enSemana=f=>{if(!f)return false;const l=LUNES();const e=new Date(l+'T12:00');e.setDate(e.getDate()+6);return f>=l&&new Date(f+'T12:00')<=e};
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+const D={referentes:[],agenda:[],reclamos:[],escuelas:[],fiscales:[],resultados:[]};
+const tg=(t,c)=>`<span class="tag ${c||''}">${esc(t)}</span>`;
+const refEstado=r=>{const d=DIAS(r.ultimo);return d==null?['Nunca contactado','r']:d>15?[d+' días sin contacto','r']:d>7?['Hace '+d+' días','a']:[d?'Hace '+d+' días':'Hoy','v']};
+const ESTR={'Relevado':'a','En gestión':'a','Resuelto':'v','Sin solución por ahora':'g'};
+const ESTA={'Planificada':'a','Hecha':'v','Suspendida':'g'};
+const MODS={
+ referentes:{t:'Referentes',s:'referente',sub:'Quién trabaja cada barrio y cuándo fue el último contacto. Más de 15 días sin contacto se marca en rojo.',
+  f:[['nombre','Nombre y apellido','text',1],['barrio','Barrio','barrio'],['circ','Circuito','circ'],['manzanas','Manzanas o calles que cubre','text'],['familias','Familias que contacta','num'],['compromiso','Compromiso','sel',['Medio','Alto','Bajo']],['contacto','Teléfono (solo con su consentimiento)','text'],['resp','Responsable del equipo','text'],['ultimo','Último contacto','date'],['notas','Notas','area']],
+  filtro:['Todos','Sin contacto +15 días','Compromiso alto','Compromiso bajo'],
+  fil:(r,f)=>f==1?(DIAS(r.ultimo)==null||DIAS(r.ultimo)>15):f==2?r.compromiso==='Alto':f==3?r.compromiso==='Bajo':true,
+  ord:(a,b)=>(DIAS(b.ultimo)??9999)-(DIAS(a.ultimo)??9999),
+  th:['Nombre','Barrio','Circ.','Familias','Compromiso','Responsable','Último contacto',''],
+  td:r=>{const [e,c]=refEstado(r);return [esc(r.nombre),esc(r.barrio),esc(r.circ),esc(r.familias??''),r.compromiso?tg(r.compromiso,r.compromiso==='Alto'?'v':r.compromiso==='Bajo'?'r':'a'):'',esc(r.resp),tg(e,c),`<button class="mini" data-act="hoy">Contacté hoy</button>`]},
+  num:[3],
+  act:{hoy:r=>({ultimo:HOY()})},
+  kpi:L=>{const act=L.filter(r=>DIAS(r.ultimo)!=null&&DIAS(r.ultimo)<=15).length;return [[L.length,'referentes'],[act,'activos (≤15 días)'],[L.length-act,'para llamar ya',1],[L.reduce((a,r)=>a+(+r.familias||0),0),'familias alcanzadas']]}},
+ agenda:{t:'Agenda de territorio',s:'actividad',sub:'Planificá timbreos y reuniones. Al terminar, marcala como hecha y cargá puertas, contactos y cómo respondió la gente: es el termómetro actual de cada barrio.',
+  f:[['fecha','Fecha','date',1],['hora','Hora','time'],['tipo','Tipo','sel',['Timbreo','Reunión con vecinos','Visita a referente','Acto / evento','Recorrida','Otro']],['estado','Estado','sel',['Planificada','Hecha','Suspendida']],['barrio','Barrio','barrio'],['circ','Circuito','circ'],['resp','Responsable','text'],['puertas','Puertas tocadas','num'],['contactos','Contactos logrados','num'],['favor','De esos: nos apoyan','num'],['indecisos','Indecisos','num'],['contra','No nos apoyan','num'],['pedidos','Qué pidieron los vecinos','area'],['notas','Notas','area']],
+  filtro:['Todas','Esta semana','Próximas','Hechas','Planificadas vencidas'],
+  fil:(r,f)=>f==1?enSemana(r.fecha):f==2?(r.estado!=='Hecha'&&r.fecha>=HOY()):f==3?r.estado==='Hecha':f==4?(r.estado==='Planificada'&&r.fecha<HOY()):true,
+  ord:(a,b)=>{const pa=a.estado==='Planificada',pb=b.estado==='Planificada';if(pa!==pb)return pa?-1:1;return pa?(a.fecha+(a.hora||'')).localeCompare(b.fecha+(b.hora||'')):(b.fecha||'').localeCompare(a.fecha||'')},
+  th:['Fecha','Tipo','Barrio','Circ.','Responsable','Estado','Puertas','Contactos','Apoyo / Indec. / No',''],
+  td:r=>[esc(FMT(r.fecha))+(r.hora?' '+esc(r.hora):''),esc(r.tipo),esc(r.barrio),esc(r.circ),esc(r.resp),tg(r.estado==='Planificada'&&r.fecha<HOY()?'Vencida':r.estado||'Planificada',r.estado==='Planificada'&&r.fecha<HOY()?'r':ESTA[r.estado]||'a'),esc(r.puertas??''),esc(r.contactos??''),(r.favor!=null||r.indecisos!=null||r.contra!=null)?esc((r.favor??0)+' / '+(r.indecisos??0)+' / '+(r.contra??0)):'',r.estado!=='Hecha'?`<button class="mini" data-act="edit">Cargar resultado</button>`:''],
+  num:[6,7,8],
+  kpi:L=>{const s=L.filter(r=>enSemana(r.fecha)),h=s.filter(r=>r.estado==='Hecha');return [[h.length+' / '+s.length,'hechas / planificadas esta semana'],[h.reduce((a,r)=>a+(+r.puertas||0),0),'puertas esta semana'],[h.reduce((a,r)=>a+(+r.contactos||0),0),'contactos esta semana'],[L.filter(r=>r.estado==='Planificada'&&r.fecha<HOY()).length,'planificadas vencidas',1]]}},
+ reclamos:{t:'Reclamos y compromisos',s:'reclamo',sub:'Cada necesidad del barrio con su responsable y su estado. Es lo que permite volver al barrio con una respuesta.',
+  f:[['fecha','Fecha','date',1],['tema','Tema','sel',['Calles y cunetas','Luz / alumbrado','Agua','Cloacas y desagües','Recolección','Salud','Seguridad','Social / alimentos','Transporte','Otro']],['barrio','Barrio','barrio'],['circ','Circuito','circ'],['desc','Qué se pide','area',1],['quien','Quién lo planteó (referente o vecino que aceptó)','text'],['estado','Estado','sel',['Relevado','En gestión','Resuelto','Sin solución por ahora']],['resp','Responsable','text'],['respuesta','Qué se respondió / hizo','area'],['fres','Fecha de resolución','date']],
+  filtro:['Todos','Abiertos','Resueltos','Abiertos hace +30 días'],
+  fil:(r,f)=>{const ab=r.estado==='Relevado'||r.estado==='En gestión'||!r.estado;return f==1?ab:f==2?r.estado==='Resuelto':f==3?(ab&&DIAS(r.fecha)>30):true},
+  ord:(a,b)=>(b.fecha||'').localeCompare(a.fecha||''),
+  th:['Fecha','Tema','Barrio','Circ.','Qué se pide','Estado','Responsable','Días',''],
+  td:r=>{const ab=r.estado!=='Resuelto'&&r.estado!=='Sin solución por ahora';const d=DIAS(r.fecha);return [esc(FMT(r.fecha)),esc(r.tema),esc(r.barrio),esc(r.circ),esc((r.desc||'').slice(0,90))+((r.desc||'').length>90?'…':''),tg(r.estado||'Relevado',ESTR[r.estado]||'a'),esc(r.resp),ab&&d!=null?tg(d+' d',d>30?'r':''):'',ab?`<button class="mini" data-act="sig">${r.estado==='En gestión'?'Marcar resuelto':'Pasar a gestión'}</button>`:'']},
+  num:[7],
+  act:{sig:r=>r.estado==='En gestión'?{estado:'Resuelto',fres:HOY()}:{estado:'En gestión'}},
+  kpi:L=>{const c=e=>L.filter(r=>(r.estado||'Relevado')===e).length;return [[c('Relevado'),'relevados'],[c('En gestión'),'en gestión'],[c('Resuelto'),'resueltos'],[L.filter(r=>(r.estado==='Relevado'||r.estado==='En gestión'||!r.estado)&&DIAS(r.fecha)>30).length,'abiertos hace +30 días',1]]}},
+ escuelas:{t:'Escuelas de votación',s:'escuela',sub:'Mesas por escuela y cobertura de fiscales. La cobertura cuenta fiscales de mesa confirmados.',
+  f:[['nombre','Escuela','text',1],['direccion','Dirección','text'],['circ','Circuito','circ'],['mesas','Cantidad de mesas','num'],['electores','Electores','num'],['fgen','Fiscal general','text'],['notas','Notas','area']],
+  filtro:['Todas','Cobertura incompleta'],
+  fil:(r,f)=>f==1?cob(r).ok<(+r.mesas||0):true,
+  ord:(a,b)=>(a.circ-b.circ)||(a.nombre||'').localeCompare(b.nombre||''),
+  th:['Escuela','Circ.','Mesas','Electores','Fiscal general','Fiscales confirmados','Cobertura'],
+  td:r=>{const c=cob(r),m=+r.mesas||0;const p=m?c.ok/m:0;return [esc(r.nombre),esc(r.circ),esc(r.mesas??''),esc(r.electores??''),esc(r.fgen||'—'),esc(c.ok+' de '+m)+(c.sup?' · '+c.sup+' supl.':''),tg(pct(c.ok,m),p>=1?'v':p>=.5?'a':'r')]},
+  num:[2,3],
+  kpi:L=>{const m=L.reduce((a,r)=>a+(+r.mesas||0),0),ok=L.reduce((a,r)=>a+cob(r).ok,0);return [[L.length,'escuelas'],[m,'mesas'],[ok,'mesas con fiscal confirmado'],[pct(ok,m),'cobertura total',ok<m]]}},
+ fiscales:{t:'Fiscales',s:'fiscal',sub:'Asignación por escuela y mesa. El día de la elección usá los botones para marcar quién llegó y qué actas están cargadas.',
+  f:[['nombre','Nombre y apellido','text',1],['escuela','Escuela','escuela'],['mesa','Mesa','text'],['rol','Rol','sel',['Fiscal de mesa','Fiscal general','Suplente']],['contacto','Teléfono (con su consentimiento)','text'],['capacitado','Capacitado','sel',['No','Sí']],['confirmado','Confirmado','sel',['No','Sí']],['llego','Día D: llegó','sel',['—','Sí','No']],['acta','Día D: acta','sel',['—','Cargada','Pendiente']],['notas','Notas','area']],
+  filtro:['Todos','Sin confirmar','Sin capacitar','Día D: sin llegar','Día D: acta pendiente'],
+  fil:(r,f)=>f==1?r.confirmado!=='Sí':f==2?r.capacitado!=='Sí':f==3?r.llego!=='Sí':f==4?r.acta!=='Cargada':true,
+  ord:(a,b)=>(a.escuela||'').localeCompare(b.escuela||'')||String(a.mesa||'').localeCompare(String(b.mesa||''),'es',{numeric:true}),
+  th:['Nombre','Escuela','Mesa','Rol','Capacitado','Confirmado','Llegó','Acta'],
+  td:r=>[esc(r.nombre),esc(r.escuela),esc(r.mesa),esc(r.rol),tg(r.capacitado||'No',r.capacitado==='Sí'?'v':'a'),tg(r.confirmado||'No',r.confirmado==='Sí'?'v':'r'),`<button class="mini" data-act="llego">${r.llego==='Sí'?'✓ Llegó':'Marcar llegada'}</button>`,`<button class="mini" data-act="acta">${r.acta==='Cargada'?'✓ Cargada':'Marcar acta'}</button>`],
+  act:{llego:r=>({llego:r.llego==='Sí'?'—':'Sí'}),acta:r=>({acta:r.acta==='Cargada'?'Pendiente':'Cargada'})},
+  kpi:L=>[[L.length,'fiscales'],[L.filter(r=>r.confirmado==='Sí').length,'confirmados'],[L.filter(r=>r.capacitado==='Sí').length,'capacitados'],[L.filter(r=>r.llego==='Sí').length+' / '+L.filter(r=>r.confirmado==='Sí').length,'Día D: presentes'],[L.filter(r=>r.acta==='Cargada').length,'Día D: actas cargadas']]},
+ resultados:{t:'Resultados históricos',s:'resultado',sub:'Cargá resultados oficiales publicados por circuito (o por escuela) para comparar contra el trabajo actual.',
+  f:[['eleccion','Elección (ej.: 2023 Generales Intendente)','text',1],['circ','Circuito','circ'],['escuela','Escuela (opcional)','text'],['electores','Electores habilitados','num'],['votantes','Votaron','num'],['nuestros','Votos nuestros','num'],['rival','Votos de la principal fuerza rival','num'],['notas','Notas','area']],
+  filtro:['Todos','Perdimos','Ganamos'],
+  fil:(r,f)=>f==1?(+r.nuestros||0)<(+r.rival||0):f==2?(+r.nuestros||0)>=(+r.rival||0):true,
+  ord:(a,b)=>(b.eleccion||'').localeCompare(a.eleccion||'')||(a.circ-b.circ),
+  th:['Elección','Circ.','Escuela','Electores','Participación','Nuestros','Rival','Diferencia'],
+  td:r=>{const v=+r.votantes||0,d=(+r.nuestros||0)-(+r.rival||0);return [esc(r.eleccion),esc(r.circ),esc(r.escuela||'—'),esc(r.electores??''),pct(v,+r.electores||0),esc(r.nuestros??'')+' <small>('+pct(+r.nuestros||0,v)+')</small>',esc(r.rival??'')+' <small>('+pct(+r.rival||0,v)+')</small>',tg((d>0?'+':'')+d,d>=0?'v':'r')]},
+  num:[3,4,5,6,7],
+  kpi:L=>{const g=L.filter(r=>(+r.nuestros||0)>=(+r.rival||0)).length;return [[L.length,'filas cargadas'],[g,'ganados'],[L.length-g,'perdidos',1]]}}
+};
+function cob(e){const fs=D.fiscales.filter(f=>f.escuela===e.nombre&&f.confirmado==='Sí');return{ok:new Set(fs.filter(f=>f.rol==='Fiscal de mesa').map(f=>String(f.mesa||f.id))).size,sup:fs.filter(f=>f.rol==='Suplente').length}}
+
+let mod=null,mEdit=null,cols={};
+const optsBarrio=v=>'<option value="">— elegir —</option>'+Object.keys(B).map(c=>`<optgroup label="Circuito ${c}">`+BAR.filter(x=>x.c==c).map(x=>`<option${x.b===v?' selected':''}>${esc(x.b)}</option>`).join('')+'</optgroup>').join('');
+function abrirM(r){const M=MODS[mod];mEdit=r?r.id:null;$('dTit').textContent=(r?'Editar ':'Nuevo ')+M.s;$('dDel').hidden=!r;$('dErr').textContent='';
+ $('dF').innerHTML=M.f.map(([k,l,t,req,o])=>{if(Array.isArray(req)){o=req;req=0}const v=r?r[k]??'':(t==='date'&&(k==='fecha')?HOY():t==='circ'&&fC?fC:'');const id='f_'+k,w=t==='area'||k==='nombre'||k==='desc'?' class="w"':'';
+  const inp=t==='area'?`<textarea id="${id}" maxlength="1500">${esc(v)}</textarea>`:t==='sel'?`<select id="${id}">${o.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')}</select>`:t==='barrio'?`<select id="${id}">${optsBarrio(v)}</select>`:t==='circ'?`<select id="${id}"><option value="">—</option>${Object.keys(B).map(c=>`<option value="${c}"${String(v)===c?' selected':''}>Circuito ${c}</option>`).join('')}</select>`:t==='escuela'?`<select id="${id}"><option value="">— elegir —</option>${D.escuelas.map(e=>`<option${e.nombre===v?' selected':''}>${esc(e.nombre)}</option>`).join('')}</select>`:`<input id="${id}" type="${t==='num'?'number':t}" ${t==='num'?'min="0"':''} value="${esc(v)}" ${req?'required':''} maxlength="200">`;
+  return `<div${w}><label for="${id}">${esc(l)}${req?' *':''}</label>${inp}</div>`}).join('')+`<div class="w"><label for="f__autor">Cargado por</label><input id="f__autor" maxlength="60" value="${esc(r?.autor||$('autor').value)}"></div>`;
+ const fb=$('f_barrio');if(fb&&$('f_circ'))fb.onchange=()=>{const x=BAR.find(y=>y.b===fb.value);if(x)$('f_circ').value=x.c};
+ $('ov').classList.add('on');setTimeout(()=>$('dF').querySelector('input,select,textarea')?.focus(),30)}
+const cerrarM=()=>{$('ov').classList.remove('on');mEdit=null};
+$('dCan').onclick=cerrarM;$('ov').onclick=e=>{if(e.target===$('ov'))cerrarM()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ov').classList.contains('on'))cerrarM()});
+async function guardarM(id,d){const c=MODS[mod]?mod:null;return escribir(c,id,d)}
+async function escribir(c,id,d){d.upd=new Date().toLocaleString('es-AR');
+ if(cols[c])await cols[c].doc(id).set(d);else{const L=D[c];const i=L.findIndex(x=>x.id===id);if(i>=0)L[i]={id,...d};else L.push({id,...d});try{localStorage.setItem('m_'+c,JSON.stringify(L))}catch(_){}refrescar()}}
+async function borrar(c,id){if(cols[c])await cols[c].doc(id).delete();else{D[c]=D[c].filter(x=>x.id!==id);try{localStorage.setItem('m_'+c,JSON.stringify(D[c]))}catch(_){}refrescar()}}
+$('dForm').onsubmit=async e=>{e.preventDefault();const M=MODS[mod];const d={};
+ for(const [k,,t] of M.f){const el=$('f_'+k);let v=el.value.trim();d[k]=t==='num'?(v===''?null:+v):t==='circ'?(v===''?null:+v):v}
+ d.autor=$('f__autor').value.trim();try{localStorage.setItem('autor',d.autor)}catch(_){}
+ const id=mEdit||(mod.slice(0,3)+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+ try{await escribir(mod,id,d);cerrarM()}catch(err){$('dErr').textContent=err.code==='quota_exceeded'?'La base está llena.':'No se pudo guardar ('+(err.code||'error')+'). Puede que tu acceso sea solo de lectura.'}};
+$('dDel').onclick=async()=>{const b=$('dDel');if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Seguro? Tocá otra vez';setTimeout(()=>{b.dataset.ok='';b.textContent='Borrar'},3000);return}
+ b.dataset.ok='';b.textContent='Borrar';try{await borrar(mod,mEdit);cerrarM()}catch(_){$('dErr').textContent='No se pudo borrar.'}};
+$('mNew').onclick=()=>abrirM(null);
+$('mC').innerHTML='<option value="0">Todos los circuitos</option>'+Object.keys(B).map(c=>`<option value="${c}">Circuito ${c}</option>`).join('');
+for(const id of ['mQ','mC','mF'])$(id)[id==='mQ'?'oninput':'onchange']=()=>renderMod();
+function filasM(){const M=MODS[mod],q=$('mQ').value.toLowerCase().trim(),c=+$('mC').value,f=+$('mF').value;
+ return D[mod].filter(r=>(!c||r.circ===c||(mod==='fiscales'&&D.escuelas.find(e=>e.nombre===r.escuela)?.circ===c))&&M.fil(r,f)&&(!q||Object.values(r).join(' ').toLowerCase().includes(q))).sort(M.ord)}
+function renderMod(){const M=MODS[mod];if(!M)return;const L=filasM();
+ $('mKpi').innerHTML=M.kpi(D[mod]).map(([v,l,al])=>`<div class="kpi${al&&v&&v!=='0%'?' al':''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+ $('mTh').innerHTML='<tr>'+M.th.map((h,i)=>`<th${(M.num||[]).includes(i)?' style="text-align:right"':''}>${esc(h)}</th>`).join('')+'</tr>';
+ $('mTb').innerHTML=L.map(r=>`<tr data-id="${esc(r.id)}">`+M.td(r).map((v,i)=>`<td${(M.num||[]).includes(i)?' class="num"':''}>${v}</td>`).join('')+'</tr>').join('');
+ $('mVac').style.display=L.length?'none':'block';$('mVac').textContent=D[mod].length?'Nada coincide con el filtro.':'Todavía no hay '+M.t.toLowerCase()+'. Tocá “+ Nuevo” para cargar el primero.'}
+$('mTb').onclick=async e=>{const tr=e.target.closest('tr');if(!tr)return;const r=D[mod].find(x=>x.id===tr.dataset.id);if(!r)return;const b=e.target.closest('[data-act]');
+ if(b&&b.dataset.act!=='edit'){const ch=MODS[mod].act[b.dataset.act](r);const {id,...rest}=r;b.disabled=true;try{await escribir(mod,id,{...rest,...ch})}catch(_){b.disabled=false;estado('<b>No se pudo guardar.</b>')}return}
+ abrirM(r)};
+$('mCopy').onclick=async()=>{const M=MODS[mod];const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const ks=M.f.map(f=>f[0]);
+ const csv=[[...M.f.map(f=>f[1]),'Cargado por','Actualizado'].map(q).join(','),...filasM().map(r=>[...ks.map(k=>r[k]),r.autor,r.upd].map(q).join(','))].join('\n');
+ try{await navigator.clipboard.writeText(csv);$('mCopy').textContent='¡Copiado!'}catch(_){$('mCopy').textContent='No se pudo copiar'}setTimeout(()=>$('mCopy').textContent='Copiar CSV',2000)};
+
+// ===== Tablero =====
+function tablero(){const R=D.referentes,A=D.agenda,Q=D.reclamos;
+ const abierto=r=>!r.estado||r.estado==='Relevado'||r.estado==='En gestión';
+ const sem=A.filter(r=>enSemana(r.fecha)),hechas=sem.filter(r=>r.estado==='Hecha');
+ const act=R.filter(r=>DIAS(r.ultimo)!=null&&DIAS(r.ultimo)<=15).length;
+ const mesas=D.escuelas.reduce((a,e)=>a+(+e.mesas||0),0),ok=D.escuelas.reduce((a,e)=>a+cob(e).ok,0);
+ const elec=[...new Set(D.resultados.map(r=>r.eleccion))].sort().pop();
+ const rows=Object.keys(B).map(c=>{c=+c;const rs=R.filter(r=>r.circ===c),ra=rs.filter(r=>DIAS(r.ultimo)!=null&&DIAS(r.ultimo)<=15).length;
+  const qa=Q.filter(r=>r.circ===c&&abierto(r)).length,ah=hechas.filter(r=>r.circ===c),ap=sem.filter(r=>r.circ===c).length;
+  const ps=PTS.filter(p=>p.circ===c),flo=ps.filter(p=>p.tipo==='floja').length,vot=ps.filter(p=>p.tipo==='vot').reduce((a,p)=>a+p.peso,0);
+  const t30=A.filter(r=>r.circ===c&&r.estado==='Hecha'&&DIAS(r.fecha)!=null&&DIAS(r.fecha)<=30);const fav=t30.reduce((a,r)=>a+(+r.favor||0),0),ind=t30.reduce((a,r)=>a+(+r.indecisos||0),0),con=t30.reduce((a,r)=>a+(+r.contra||0),0),tot=fav+ind+con;const dif=null;
+  const pr=flo*2+vot+qa+(rs.length-ra)*1.5+(rs.length?0:3)+(tot?ind/tot*4+con/tot*2:0)-ah.length*2;
+  const mot=[];if(!rs.length)mot.push('sin referentes');else if(rs.length-ra)mot.push((rs.length-ra)+' ref. sin contacto');if(qa)mot.push(qa+' reclamo'+(qa>1?'s':'')+' abierto'+(qa>1?'s':''));if(flo)mot.push(flo+' zona'+(flo>1?'s':'')+' floja'+(flo>1?'s':''));if(tot&&ind/tot>=.3)mot.push(Math.round(ind/tot*100)+'% indecisos');if(ah.length)mot.push(ah.length+' actividad'+(ah.length>1?'es':'')+' hecha'+(ah.length>1?'s':''));
+  return{mot,fav,ind,con,tot,c,rs:rs.length,ra,fam:rs.reduce((a,r)=>a+(+r.familias||0),0),qa,ah:ah.length,ap,pu:ah.reduce((a,r)=>a+(+r.puertas||0),0),flo,dif,pr}}).sort((a,b)=>b.pr-a.pr);
+ const top=rows.slice(0,3).map(r=>r.c);
+ $('tab').innerHTML=`<div class="head"><div><h2>Tablero semanal</h2><p class="note" style="margin:6px 0 0">Semana del ${esc(FMT(LUNES()))}. Se actualiza solo con lo que carga el equipo.</p></div></div>
+ <div class="kpis">${[[hechas.length+' / '+sem.length,'actividades hechas / planificadas'],[hechas.reduce((a,r)=>a+(+r.puertas||0),0),'puertas tocadas esta semana'],[act+' / '+R.length,'referentes activos'],[R.length-act,'referentes para llamar',1],[Q.filter(abierto).length,'reclamos abiertos'],[Q.filter(r=>r.estado==='Resuelto'&&(r.fres||'').slice(0,7)===HOY().slice(0,7)).length,'resueltos este mes'],...(ELEC?[[pct(ok,mesas),'cobertura de fiscales',ok<mesas]]:[])].map(([v,l,al])=>`<div class="kpi${al&&v&&v!=='0%'&&v!=='—'?' al':''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
+ <h3>Prioridad de la semana: circuitos ${top.join(', ')}</h3>
+ <p class="note">Orden por prioridad. Suben: zonas flojas y votantes del mapa, reclamos abiertos, referentes sin contacto, circuitos sin referentes y circuitos con muchos indecisos o rechazo en los timbreos del último mes. Bajan: actividades hechas esta semana.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Circuito</th><th style="text-align:right">Referentes activos</th><th style="text-align:right">Familias</th><th style="text-align:right">Actividades semana</th><th style="text-align:right">Puertas</th><th style="text-align:right">Reclamos abiertos</th><th style="text-align:right">Zonas flojas</th><th>Termómetro (30 días)</th><th>Por qué</th><th></th></tr></thead><tbody>
+ ${rows.map(r=>`<tr class="${top.includes(r.c)?'prio':''}" data-c="${r.c}"><td><span class="dot" style="display:inline-block;width:12px;height:12px;background:${CC[r.c]}"></span> <b style="white-space:nowrap">Circuito ${r.c}</b></td><td class="num">${r.ra} / ${r.rs}</td><td class="num">${r.fam}</td><td class="num">${r.ah} / ${r.ap}</td><td class="num">${r.pu}</td><td class="num">${r.qa}</td><td class="num">${r.flo}</td><td>${r.tot?`<div class="bar" style="min-width:110px" title="${r.fav} apoyan · ${r.ind} indecisos · ${r.con} no"><i style="width:${r.fav/r.tot*100}%;background:#16a34a"></i><i style="width:${r.ind/r.tot*100}%;background:#f59e0b"></i><i style="width:${r.con/r.tot*100}%;background:#e4002b"></i></div><small>${Math.round(r.fav/r.tot*100)}% apoyo · ${r.tot} respuestas</small>`:'<small style="color:var(--mut)">sin datos</small>'}</td><td style="font-size:13px;color:var(--mut)">${esc(r.mot.join(' · '))}</td><td><button class="mini" data-c="${r.c}">Ver en mapa</button></td></tr>`).join('')}
+ </tbody></table></div>
+ <p class="note" style="margin-top:28px">${ELEC?'Módulos de elección activos (Escuelas y Fiscales).':'Escuelas y Fiscales están ocultos hasta la etapa electoral.'} <button class="mini" id="tgElec">${ELEC?'Ocultarlos':'Activarlos'}</button></p>`}
+$('tab').onclick=e=>{if(e.target.id==='tgElec'){setElec(!ELEC);return}const b=e.target.closest('button[data-c]');if(b){location.hash='mapa';setTimeout(()=>selC(+b.dataset.c),80)}};
+
+// ===== Navegación =====
+let ELEC=false,cfgDoc=null;try{ELEC=localStorage.getItem('elec')==='1'}catch(_){}
+function aplicarElec(){for(const a of document.querySelectorAll('#tabs .elec'))a.hidden=!ELEC;const h=location.hash.slice(1);if(!ELEC&&(h==='escuelas'||h==='fiscales'))location.hash='tablero';else ruta()}
+async function setElec(v){ELEC=v;try{localStorage.setItem('elec',v?'1':'0')}catch(_){}aplicarElec();if(cfgDoc)try{await cfgDoc.set({electoral:v})}catch(_){estado('<b>No se pudo guardar el ajuste.</b>')}}
+const VISTAS=['mapa','tablero',...Object.keys(MODS).filter(k=>k!=='resultados')];
+function ruta(){let h=location.hash.slice(1);if(!VISTAS.includes(h))h='mapa';
+ for(const a of document.querySelectorAll('#tabs a')){if(a.getAttribute('href')==='#'+h)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+ $('v-mapa').classList.toggle('on',h==='mapa');$('v-tablero').classList.toggle('on',h==='tablero');$('v-mod').classList.toggle('on',MODS[h]!=null);
+ if(h==='mapa')setTimeout(()=>map.invalidateSize(),30);
+ if(MODS[h]){if(mod!==h){mod=h;$('mQ').value='';$('mF').innerHTML=MODS[h].filtro.map((t,i)=>`<option value="${i}">${esc(t)}</option>`).join('')}$('mTit').textContent=MODS[h].t;$('mSub').textContent=MODS[h].sub;$('mNew').textContent='+ Nuevo '+MODS[h].s;renderMod()}
+ if(h==='tablero')tablero()}
+addEventListener('hashchange',ruta);
+function refrescar(){const h=location.hash.slice(1);if(MODS[h])renderMod();if(h==='tablero')tablero()}
+pintar();etiquetas();aplicarElec();
+(async()=>{try{db=await claude.use('db')}catch(_){db=null}
+ if(!db){for(const c in D){try{D[c]=JSON.parse(localStorage.getItem('m_'+c)||'[]')}catch(_){}}refrescar();return modoLocal()}
+ cfgDoc=db.doc('config/general');cfgDoc.onSnapshot(d=>{const v=!!(d.exists&&d.data().electoral);if(v!==ELEC){ELEC=v;aplicarElec()}},()=>{});
+ for(const c in D){cols[c]=db.collection(c);cols[c].onSnapshot(s=>{D[c]=s.docs.map(d=>({id:d.id,...d.data()}));refrescar();if(location.hash==='#mapa'||!location.hash)semaforo()},err=>estado('<b>Problema de conexión</b> ('+esc(err.code)+').'))}
+ col=db.collection('puntos');let t=setTimeout(()=>estado('<b>No se puede alcanzar la base todavía.</b> Reintentando…'),10000);
+ col.onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(t);estado('Compartido con el equipo · '+s.size+' puntos · en vivo')}
+  PTS=s.docs.map(d=>({id:d.id,...d.data()})).filter(p=>typeof p.fx==='number');pintar()},
+  err=>{clearTimeout(t);estado('<b>Se perdió la conexión con la base</b> ('+esc(err.code)+').')})})();
+}</script>
+</body></html>
