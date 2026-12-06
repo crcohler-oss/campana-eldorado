@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(73);
+select plan(74);
 
 -- ---------- Ayudas ----------
 -- Actuar como un usuario (rol authenticated de Supabase) o como visitante sin sesión (anon).
@@ -168,6 +168,8 @@ select throws_ok($$insert into puntos (tipo, circuito, fx, fy) values ('ref', 1,
 select is((select apoyan_30 || '/' || indecisos_30 || '/' || no_apoyan_30 from resumen_circuitos() where circuito = 1),
   '5/3/2', 'lector: ve el termómetro agregado');
 select is((select puertas_semana from resumen_circuitos() where circuito = 1), 40, 'lector: ve puertas de la semana');
+select is((select actividades_hechas_semana || '/' || actividades_semana from resumen_circuitos() where circuito = 1),
+  '1/1', 'lector: ve actividades hechas / de la semana');
 select is((select referentes_total || '/' || referentes_activos || '/' || referentes_para_llamar
            from resumen_circuitos() where circuito = 3), '1/0/1', 'lector: ve conteos de referentes');
 select is((select (puntos_por_tipo -> 'floja' ->> 'intensidad')::int from resumen_circuitos() where circuito = 1),

@@ -90,3 +90,25 @@ Otras decisiones:
 - **CSV**: con BOM para que Excel respete las tildes, y las celdas que empiezan con `= + - @` se escapan para
   que no se ejecuten como fórmulas al abrirlas en una planilla.
 - **Actualización en vivo** de los puntos con Supabase Realtime (respeta RLS).
+
+## Módulos y tablero (etapa 4)
+
+- **El tablero es la pantalla de inicio** de todos los roles. Usa solo `resumen_circuitos()` (números), así que
+  también lo ve el lector. "Ver en mapa" no aparece para el lector.
+- **Prioridad**: la fórmula de la especificación, con los pesos de `config.pesos_prioridad`, editables por el
+  coordinador general en Ajustes. Los porcentajes del termómetro van como fracción 0..1 (32 % → 0,32).
+  "Por qué" suma, además de lo del prototipo, "concentración de votantes" y "% no nos apoya" (desde 30 %).
+- **Termómetro de 30 días**: de hoy a hace 30 días inclusive, como el prototipo.
+- **"Hechas / planificadas esta semana"**: el denominador son todas las actividades de la semana salvo las
+  suspendidas (el prototipo contaba también las suspendidas).
+- **Consentimiento de referentes**: el formulario no deja guardar un referente sin marcar que aceptó estar en
+  el sistema. Los que no lo tengan registrado (por ejemplo, importados del prototipo) se marcan con
+  "Sin consentimiento registrado". La base no lo exige todavía para no bloquear la importación.
+- **Agenda**: puertas, contactos y termómetro solo se guardan si la actividad está "Hecha". Si apoyan +
+  indecisos + no suman más que los contactos, se avisa pero se deja guardar. "Próximas" muestra solo
+  planificadas desde hoy.
+- **Reclamos**: por defecto la lista muestra los abiertos. Al pasar a "Resuelto" se completa la fecha de
+  resolución con hoy.
+- **Responsable**: se elige alguien del equipo (con cuenta) o se escribe un nombre.
+- **Navegación**: Tablero, Mapa, Agenda, Reclamos y Más (en el celular); Referentes aparece en la barra en
+  pantallas grandes y en "Más" siempre.

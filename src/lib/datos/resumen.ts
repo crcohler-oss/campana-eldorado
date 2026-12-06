@@ -13,6 +13,7 @@ export interface ResumenCircuito {
   familias: number
   actividades_hechas_semana: number
   actividades_planif_semana: number
+  actividades_semana: number
   actividades_vencidas: number
   puertas_semana: number
   contactos_semana: number

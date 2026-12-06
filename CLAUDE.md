@@ -62,7 +62,10 @@ localStorage (modo local); en el original los datos estaban en la base compartid
 - Código y nombres de tablas en español sin tildes (`reclamos`, `actividades`), snake_case en la base.
 - Componentes chicos, un módulo por carpeta en `src/modulos/`.
 - Antes de cada PR: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:db` (o `test:db:local`).
-- Lógica de negocio (fórmulas, estados) en `src/dominio/` como funciones puras con tests.
+- Lógica de negocio (fórmulas, estados, filtros) en `src/dominio/` como funciones puras con tests.
+- Acceso a datos en `src/lib/datos/` (`useTablaEnVivo`, `guardarFila`, `borrarFila`, `useContactos`).
+- Qué botones mostrar por rol: `src/dominio/permisos.ts` (espejo de RLS; la seguridad la pone la base).
+- Piezas de los módulos de lista en `src/componentes/modulo.tsx` (indicadores, filtros, hoja de formulario).
 
 ## Permisos
 - Quién ve qué: tabla al principio de `supabase/migrations/20261206000003_permisos.sql`.

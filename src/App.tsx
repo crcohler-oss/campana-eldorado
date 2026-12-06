@@ -1,12 +1,18 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import Marco from './Marco'
+import { permisos as calcularPermisos } from './dominio/permisos'
 import { secciones } from './dominio/roles'
 import { useSesion } from './lib/sesion'
 import Ingresar from './modulos/acceso/Ingresar'
 import SinAcceso from './modulos/acceso/SinAcceso'
-import Inicio from './modulos/inicio/Inicio'
+import PaginaAgenda from './modulos/agenda/PaginaAgenda'
+import PaginaAjustes from './modulos/ajustes/PaginaAjustes'
 import PaginaMapa from './modulos/mapa/PaginaMapa'
+import PaginaMas from './modulos/mas/PaginaMas'
 import MiPerfil from './modulos/perfil/MiPerfil'
+import PaginaReclamos from './modulos/reclamos/PaginaReclamos'
+import PaginaReferentes from './modulos/referentes/PaginaReferentes'
+import PaginaTablero from './modulos/tablero/PaginaTablero'
 import Usuarios from './modulos/usuarios/Usuarios'
 
 export default function App() {
@@ -29,14 +35,24 @@ export default function App() {
   }
 
   const s = secciones(actual.perfil.rol)
+  const p = calcularPermisos(actual.perfil)
   return (
     <HashRouter>
       <Routes>
         <Route element={<Marco />}>
-          <Route index element={<Inicio />} />
-          {s.mapa && <Route path="mapa" element={<PaginaMapa />} />}
-          <Route path="perfil" element={<MiPerfil />} />
+          <Route index element={<PaginaTablero />} />
+          {p.verModulos && (
+            <>
+              <Route path="mapa" element={<PaginaMapa />} />
+              <Route path="referentes" element={<PaginaReferentes />} />
+              <Route path="agenda" element={<PaginaAgenda />} />
+              <Route path="reclamos" element={<PaginaReclamos />} />
+            </>
+          )}
           {s.usuarios && <Route path="usuarios" element={<Usuarios />} />}
+          {s.ajustes && <Route path="ajustes" element={<PaginaAjustes />} />}
+          <Route path="mas" element={<PaginaMas />} />
+          <Route path="perfil" element={<MiPerfil />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
