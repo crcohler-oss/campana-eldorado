@@ -11,9 +11,11 @@ Las marcadas **(provisoria)** se tomaron por defecto y conviene confirmarlas con
 1. **Auditoría en todas las tablas**, también en catálogos, perfiles, escuelas, fiscales y config. La completa
    el trigger `auditar()`: `creado_por` = usuario que inserta (no lo que mande el cliente) y la autoría
    original no se puede pisar en un update.
-2. **Consentimiento obligatorio en la base**: un teléfono o contacto sin `consentimiento_fecha` se rechaza.
-   - `referentes.telefono`, `fiscales.telefono`, `puntos.contacto`.
-   - `reclamos.planteado_por` exige `planteado_consentimiento_fecha` (el esquema original no lo tenía).
+2. **Teléfonos aparte y con consentimiento**: no hay columnas de teléfono en las tablas de trabajo. Van en
+   `contactos_privados` (uno por referente, fiscal o punto), con `consentimiento_fecha` obligatoria. Esa tabla
+   solo la lee el coordinador general (ver etapa 2). `reclamos.planteado_por` exige
+   `planteado_consentimiento_fecha` (el esquema original no lo tenía). `referentes` y `fiscales` conservan
+   `consentimiento_fecha` como constancia de que aceptaron estar en el sistema.
 3. **El circuito se completa con el barrio**, y si vienen los dos y no coinciden, se rechaza.
 4. **`fiscales.circuito`** nuevo, copiado de la escuela, para poder aplicar permisos por circuito. Si la
    escuela cambia de circuito, sus fiscales la siguen. Un fiscal sin escuela queda sin circuito y, con los
@@ -28,21 +30,37 @@ Las marcadas **(provisoria)** se tomaron por defecto y conviene confirmarlas con
    `service_role`, puede leer ni escribir.
 9. **Resultados históricos** (módulo del prototipo) no se migra: la especificación §8 lo deja fuera.
 
-## Pendientes para la etapa 2 (permisos)
+## Permisos (etapa 2)
 
-Problemas del esquema original que se resuelven con las políticas y sus tests:
+Confirmado por el equipo (6/12/2026):
 
-- `mi_rol()` y `puedo_circuito()` eran `security definer` sin `search_path` fijo. Se van a declarar con
-  `set search_path = ''`.
-- `puedo_circuito()` daba acceso a todo al `lector`, lo que le habría mostrado teléfonos y datos uno por uno.
-- `perfiles` no tenía políticas: cualquiera podría haberse cambiado el rol.
+- **Lector**: ve solo números agregados. Su única puerta a los datos de trabajo es la función
+  `resumen_circuitos()` (cantidades por circuito); no puede leer ninguna fila de puntos, referentes,
+  actividades, reclamos, escuelas ni fiscales. Sí ve los catálogos de circuitos y barrios.
+- **Teléfonos**: solo el coordinador general. Ni el coordinador de circuito ni el referente ni el lector.
 
-Criterios **(provisorios)** para esas políticas:
+La tabla completa de quién ve qué está al principio de `supabase/migrations/20261206000003_permisos.sql` y
+cada fila tiene su test en `supabase/tests/database/02_permisos.test.sql`.
 
-- **Lector**: ve solo números agregados del tablero (vista o función), nunca filas de referentes, reclamos ni
-  puntos.
-- **Teléfonos**: los ven el coordinador general y el coordinador del circuito. El referente ve los demás
-  referentes de su circuito, pero sin teléfono ni contacto.
+Correcciones al esquema original:
+
+- `mi_rol()`, `puedo_circuito()` y las demás funciones `security definer` fijan `search_path = ''`.
+- `puedo_circuito()` ya no habilita al lector.
+- `perfiles` tiene políticas y un trigger: cada uno cambia solo su nombre; rol, circuitos, email y bajas solo
+  los cambia el coordinador general; y no se puede dejar el sistema sin un coordinador general activo.
+
+Otras decisiones:
+
+- **Invitaciones**: la app es cerrada. El coordinador general carga email, nombre, rol y circuitos en
+  `invitaciones`; al entrar por primera vez con el link del mail se crea el perfil. Quien entra sin invitación
+  (Supabase permite pedir el link a cualquier email) queda sin perfil y no ve nada, ni siquiera el catálogo.
+- **Referente**: lee los referentes de su circuito (sin teléfono) pero no los edita. Carga puntos, actividades
+  y reclamos en su circuito, y borra solo lo que cargó él.
+- **Escuelas y fiscales**: general y coordinadores de circuito. Un fiscal sin escuela solo lo ve el general.
+- **Resumen para todos**: `resumen_circuitos()` devuelve los 14 circuitos a cualquier perfil activo, porque
+  el tablero compara todos. Son solo números: no expone nombres ni filas.
+- **Primer coordinador general**: se carga a mano una vez, desde el editor SQL de Supabase:
+  `insert into invitaciones (email, nombre, rol) values ('...', '...', 'coordinador_general');`
 
 ## Otras **(provisorias)**
 

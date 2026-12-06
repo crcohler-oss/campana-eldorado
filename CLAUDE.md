@@ -63,3 +63,10 @@ localStorage (modo local); en el original los datos estaban en la base compartid
 - Componentes chicos, un módulo por carpeta en `src/modulos/`.
 - Antes de cada PR: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:db` (o `test:db:local`).
 - Lógica de negocio (fórmulas, estados) en `src/dominio/` como funciones puras con tests.
+
+## Permisos
+- Quién ve qué: tabla al principio de `supabase/migrations/20261206000003_permisos.sql`.
+- Teléfonos solo en `contactos_privados`, que solo lee el coordinador general. Nunca agregar columnas de teléfono
+  o contacto en otras tablas (hay un test que lo controla).
+- El lector solo accede a números agregados (`resumen_circuitos()`): no darle políticas de lectura de filas.
+- Toda política nueva lleva su test en `supabase/tests/database/02_permisos.test.sql`.

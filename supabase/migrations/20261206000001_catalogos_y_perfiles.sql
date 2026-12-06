@@ -72,6 +72,7 @@ create type public.rol_t as enum ('coordinador_general', 'coordinador_circuito',
 create table public.perfiles (
   id              uuid primary key references auth.users(id) on delete cascade,
   nombre          text not null check (length(trim(nombre)) > 0),
+  email           text,      -- copiado de la invitación; para que el coordinador general sepa quién es
   rol             public.rol_t not null default 'lector',
   circuitos       int[] not null default '{}',  -- para coordinador_circuito y referente
   activo          boolean not null default true,

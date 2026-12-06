@@ -1,7 +1,8 @@
 -- Tablas de trabajo: puntos del mapa, referentes, agenda, reclamos, etapa electoral y ajustes.
 --
 -- Reglas que se aplican en la base (no solo en la interfaz):
---  * Datos personales (teléfono, contacto, quién planteó un reclamo) solo con fecha de consentimiento.
+--  * Teléfonos y contactos viven aparte, en contactos_privados (solo los ve el coordinador general), y
+--    siempre con fecha de consentimiento. Quién planteó un reclamo, también con consentimiento.
 --  * El termómetro guarda únicamente cantidades por actividad; no hay ninguna columna por vecino.
 --  * Si se carga un barrio, el circuito se completa solo y tiene que coincidir con el del barrio.
 --  * Todas las tablas llevan auditoría y RLS activado (sin políticas hasta la etapa 2).
@@ -41,8 +42,6 @@ create table public.puntos (
   circuito             int not null references public.circuitos(numero),
   intensidad           int not null default 3 check (intensidad between 1 and 5),
   votantes             int check (votantes >= 0),           -- cantidad aproximada, nunca personas
-  contacto             text,
-  consentimiento_fecha date,
   notas                text,
   fx                   real check (fx between 0 and 1),     -- fase 1: fracción del plano
   fy                   real check (fy between 0 and 1),
@@ -51,8 +50,6 @@ create table public.puntos (
   creado_en            timestamptz not null default now(),
   actualizado_por      uuid,
   actualizado_en       timestamptz,
-  constraint puntos_contacto_con_consentimiento
-    check (contacto is null or consentimiento_fecha is not null),
   constraint puntos_con_ubicacion
     check ((fx is not null and fy is not null) or ubicacion is not null)
 );
@@ -67,8 +64,7 @@ create table public.referentes (
   manzanas             text,
   familias             int check (familias >= 0),
   compromiso           text check (compromiso in ('Alto','Medio','Bajo')),
-  telefono             text,
-  consentimiento_fecha date,
+  consentimiento_fecha date,  -- aceptó estar en el sistema
   responsable          uuid references public.perfiles(id) on delete set null,
   responsable_nombre   text,  -- para responsables sin cuenta en el sistema
   ultimo_contacto      date,
@@ -76,9 +72,7 @@ create table public.referentes (
   creado_por           uuid,
   creado_en            timestamptz not null default now(),
   actualizado_por      uuid,
-  actualizado_en       timestamptz,
-  constraint referentes_telefono_con_consentimiento
-    check (telefono is null or consentimiento_fecha is not null)
+  actualizado_en       timestamptz
 );
 create index referentes_circuito_idx on public.referentes (circuito);
 
@@ -159,8 +153,7 @@ create table public.fiscales (
   circuito             int references public.circuitos(numero),  -- se copia de la escuela, para los permisos
   mesa                 text,
   rol                  text check (rol in ('Fiscal de mesa','Fiscal general','Suplente')),
-  telefono             text,
-  consentimiento_fecha date,
+  consentimiento_fecha date,  -- aceptó estar en el sistema
   capacitado           boolean not null default false,
   confirmado           boolean not null default false,
   llego                boolean,          -- Día D
@@ -169,9 +162,7 @@ create table public.fiscales (
   creado_por           uuid,
   creado_en            timestamptz not null default now(),
   actualizado_por      uuid,
-  actualizado_en       timestamptz,
-  constraint fiscales_telefono_con_consentimiento
-    check (telefono is null or consentimiento_fecha is not null)
+  actualizado_en       timestamptz
 );
 create index fiscales_escuela_idx on public.fiscales (escuela);
 
@@ -199,6 +190,24 @@ begin
   return null;
 end;
 $$;
+
+-- ---------- Teléfonos y contactos (solo coordinador general) ----------
+-- Separados de las tablas de trabajo para que los permisos sean por fila y no por columna: quien no es
+-- coordinador general no puede leerlos de ninguna forma (ni con select *, ni por Realtime).
+create table public.contactos_privados (
+  id                   uuid primary key default gen_random_uuid(),
+  referente            uuid unique references public.referentes(id) on delete cascade,
+  fiscal               uuid unique references public.fiscales(id) on delete cascade,
+  punto                uuid unique references public.puntos(id) on delete cascade,
+  telefono             text not null check (length(trim(telefono)) > 0),
+  consentimiento_fecha date not null,
+  creado_por           uuid,
+  creado_en            timestamptz not null default now(),
+  actualizado_por      uuid,
+  actualizado_en       timestamptz,
+  constraint contactos_un_solo_dueno
+    check (num_nonnulls(referente, fiscal, punto) = 1)
+);
 
 -- ---------- Ajustes compartidos ----------
 create table public.config (
@@ -235,6 +244,7 @@ create trigger actividades_auditar before insert or update on public.actividades
 create trigger reclamos_auditar    before insert or update on public.reclamos    for each row execute function public.auditar();
 create trigger escuelas_auditar    before insert or update on public.escuelas    for each row execute function public.auditar();
 create trigger fiscales_auditar    before insert or update on public.fiscales    for each row execute function public.auditar();
+create trigger contactos_auditar   before insert or update on public.contactos_privados for each row execute function public.auditar();
 create trigger config_auditar      before insert or update on public.config      for each row execute function public.auditar();
 
 -- ---------- RLS: cerrado hasta la etapa 2 ----------
@@ -245,3 +255,4 @@ alter table public.reclamos    enable row level security;
 alter table public.escuelas    enable row level security;
 alter table public.fiscales    enable row level security;
 alter table public.config      enable row level security;
+alter table public.contactos_privados enable row level security;

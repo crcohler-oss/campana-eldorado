@@ -49,16 +49,22 @@ select throws_ok($$insert into reclamos (fecha, descripcion) values (current_dat
   '23502', null, 'sin barrio, el circuito es obligatorio');
 
 -- ---------- Consentimiento para datos personales ----------
-select throws_ok($$insert into referentes (nombre, circuito, telefono) values ('Ana', 1, '3751-000000')$$,
-  '23514', null, 'referente: teléfono sin consentimiento rechazado');
-select lives_ok($$insert into referentes (nombre, circuito, telefono, consentimiento_fecha)
-  values ('Ana', 1, '3751-000000', current_date)$$, 'referente: teléfono con consentimiento');
-select throws_ok($$insert into fiscales (nombre, telefono) values ('Beto', '3751-111111')$$,
-  '23514', null, 'fiscal: teléfono sin consentimiento rechazado');
+insert into referentes (nombre, circuito) values ('Ana', 1);
+select throws_ok($$insert into contactos_privados (referente, telefono)
+  values ((select id from referentes where nombre = 'Ana'), '3751-000000')$$,
+  '23502', null, 'teléfono sin consentimiento rechazado');
+select lives_ok($$insert into contactos_privados (referente, telefono, consentimiento_fecha)
+  values ((select id from referentes where nombre = 'Ana'), '3751-000000', current_date)$$,
+  'teléfono con consentimiento');
+select throws_ok($$insert into contactos_privados (telefono, consentimiento_fecha) values ('1', current_date)$$,
+  '23514', null, 'un teléfono tiene que ser de una persona o punto');
 select throws_ok($$insert into reclamos (fecha, descripcion, circuito, planteado_por)
   values (current_date, 'x', 1, 'Carla')$$, '23514', null, 'reclamo: quién lo planteó sin consentimiento rechazado');
-select throws_ok($$insert into puntos (tipo, circuito, fx, fy, contacto) values ('ref', 1, .5, .5, 'tel')$$,
-  '23514', null, 'punto: contacto sin consentimiento rechazado');
+select is(
+  (select count(*)::int from information_schema.columns
+    where table_schema = 'public' and table_name <> 'contactos_privados'
+      and column_name in ('telefono', 'contacto')),
+  0, 'no hay teléfonos fuera de contactos_privados');
 
 -- ---------- Termómetro: solo cantidades ----------
 select is(
