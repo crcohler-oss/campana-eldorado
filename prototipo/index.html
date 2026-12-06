@@ -212,7 +212,7 @@ $('barrio').onchange=()=>{const x=BAR.find(x=>x.b===$('barrio').value);if(x)$('c
 // mapa
 const map=L.map('map',{crs:L.CRS.Simple,minZoom:-2,maxZoom:4,zoomSnap:.5,zoomDelta:.5,attributionControl:false});
 const bnd=[[-H,0],[0,W]];
-L.tileLayer('tiles/{z}/{x}/{y}.jpg',{tileSize:512,minZoom:-2,maxZoom:4,minNativeZoom:-2,maxNativeZoom:2,bounds:bnd,noWrap:true,keepBuffer:3}).addTo(map);
+L.tileLayer('../public/tiles/{z}/{x}/{y}.jpg',{tileSize:512,minZoom:-2,maxZoom:4,minNativeZoom:-2,maxNativeZoom:2,bounds:bnd,noWrap:true,keepBuffer:3}).addTo(map);
 map.fitBounds(bnd);map.setMaxBounds([[-H-300,-300],[300,W+300]]);
 const ll=(fx,fy)=>[-fy*H,fx*W];
 const cLay=L.layerGroup();

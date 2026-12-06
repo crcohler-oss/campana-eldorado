@@ -2,7 +2,9 @@
 
 ## Qué hay acá
 - `CLAUDE.md` — instrucciones que Claude Code lee solo al abrir la carpeta: stack, reglas, roles y orden de trabajo.
-- `prototipo/` — el sistema que ya usa el equipo (HTML + Leaflet) con los tiles del plano en alta definición.
+- `prototipo/` — el sistema que ya usa el equipo (HTML + Leaflet). Los tiles del plano están en `public/tiles/`.
+- `src/`, `supabase/`, `scripts/` — la app nueva (ver comandos en `CLAUDE.md`).
+- `docs/DECISIONES.md` — decisiones tomadas durante la construcción.
 - `datos/circuitos_barrios.json` — los 14 circuitos y 100 barrios con colores, contornos y ubicación de etiquetas.
 - `datos/PLANO_ELDORADO_CIRCUITOS.pdf` — el plano original.
 - `docs/ESPECIFICACION.md` — qué hace cada pantalla, campos, reglas y fórmula de prioridad.

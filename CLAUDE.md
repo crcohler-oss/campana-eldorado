@@ -7,13 +7,15 @@ reclamos vecinales, termómetro de apoyo y un tablero semanal de prioridades.
 
 Existe un **prototipo funcionando** en `prototipo/index.html` (un solo archivo HTML + Leaflet).
 Es la referencia de comportamiento: la app nueva tiene que hacer todo lo que hace el prototipo, mejor.
-La especificación completa está en `docs/ESPECIFICACION.md`. El esquema de base de datos en `docs/esquema.sql`.
+La especificación completa está en `docs/ESPECIFICACION.md`. La base real son las migraciones de
+`supabase/migrations/` (`docs/esquema.sql` es el borrador original). Las decisiones que cambian o completan la
+especificación están en `docs/DECISIONES.md`: leelas antes de tocar la base o las reglas.
 
 ## Stack elegido
 - Frontend: Vite + React + TypeScript, Tailwind. PWA instalable con funcionamiento offline (vite-plugin-pwa)
   y cola de sincronización para cargar datos sin señal en los barrios.
 - Mapa: Leaflet (react-leaflet) + leaflet.heat. Fase 1 con `L.CRS.Simple` y los tiles del plano
-  (`prototipo/tiles/{z}/{x}/{y}.jpg`, tileSize 512, zooms -2..2). Fase 2: georreferenciar (ver especificación).
+  (`public/tiles/{z}/{x}/{y}.jpg`, tileSize 512, zooms -2..2). Fase 2: georreferenciar (ver especificación).
 - Backend: Supabase (Postgres + PostGIS, Auth por email/magic link, Row Level Security, Realtime).
 - Hosting: Vercel o Netlify para el frontend. Cuentas y dominio a nombre de la campaña.
 
@@ -45,10 +47,19 @@ La especificación completa está en `docs/ESPECIFICACION.md`. El esquema de bas
 7. Georreferenciación y botón "estoy acá" con GPS.
 
 ## Cómo probar el prototipo
-`cd prototipo && python3 -m http.server 8000` y abrir http://localhost:8000. Fuera de claude.ai guarda en
+Desde la raíz del repo: `python3 -m http.server 8000` y abrir http://localhost:8000/prototipo/ (los tiles
+están en `public/tiles`). Fuera de claude.ai guarda en
 localStorage (modo local); en el original los datos estaban en la base compartida del artifact.
+
+## Comandos
+- `npm run dev` — app en http://127.0.0.1:5173 (requiere `.env.local`, ver `.env.example`).
+- `npm run lint`, `npm run typecheck`, `npm run test` (Vitest), `npm run build`.
+- `npm run test:db` — tests pgTAP sobre Supabase local (`npx supabase start`, requiere Docker).
+- `npm run test:db:local` — mismos tests en un Postgres temporal, sin Docker (PostGIS + pgTAP instalados).
+- `npm run seed:generar` — regenera `supabase/seed.sql` desde `datos/circuitos_barrios.json`.
 
 ## Convenciones
 - Código y nombres de tablas en español sin tildes (`reclamos`, `actividades`), snake_case en la base.
 - Componentes chicos, un módulo por carpeta en `src/modulos/`.
-- Antes de cada PR: `npm run lint`, `npm run test`, tests de RLS.
+- Antes de cada PR: `npm run lint`, `npm run typecheck`, `npm run test`, `npm run test:db` (o `test:db:local`).
+- Lógica de negocio (fórmulas, estados) en `src/dominio/` como funciones puras con tests.
