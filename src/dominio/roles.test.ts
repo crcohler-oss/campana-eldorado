@@ -35,6 +35,7 @@ describe('secciones', () => {
   it('el lector no carga nada', () => {
     expect(secciones('lector').carga).toBe(false)
     expect(secciones('referente').carga).toBe(true)
+    expect(secciones('lector').mapa).toBe(false)
   })
 })
 

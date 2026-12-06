@@ -72,6 +72,7 @@ export function secciones(rol: Rol) {
     ajustes: rol === 'coordinador_general',
     telefonos: rol === 'coordinador_general',
     carga: rol !== 'lector',
+    mapa: rol !== 'lector',   // el mapa muestra filas (puntos): el lector solo ve números
     electoral: rol === 'coordinador_general' || rol === 'coordinador_circuito',
   }
 }

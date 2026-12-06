@@ -5,6 +5,7 @@ import { useSesion } from './lib/sesion'
 import Ingresar from './modulos/acceso/Ingresar'
 import SinAcceso from './modulos/acceso/SinAcceso'
 import Inicio from './modulos/inicio/Inicio'
+import PaginaMapa from './modulos/mapa/PaginaMapa'
 import MiPerfil from './modulos/perfil/MiPerfil'
 import Usuarios from './modulos/usuarios/Usuarios'
 
@@ -33,6 +34,7 @@ export default function App() {
       <Routes>
         <Route element={<Marco />}>
           <Route index element={<Inicio />} />
+          {s.mapa && <Route path="mapa" element={<PaginaMapa />} />}
           <Route path="perfil" element={<MiPerfil />} />
           {s.usuarios && <Route path="usuarios" element={<Usuarios />} />}
           <Route path="*" element={<Navigate to="/" replace />} />

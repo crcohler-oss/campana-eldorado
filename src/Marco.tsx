@@ -8,6 +8,7 @@ export default function Marco() {
   const s = secciones(perfil.rol)
   const enlaces = [
     { a: '/', texto: 'Inicio' },
+    ...(s.mapa ? [{ a: '/mapa', texto: 'Mapa' }] : []),
     ...(s.usuarios ? [{ a: '/usuarios', texto: 'Usuarios' }] : []),
     { a: '/perfil', texto: 'Mi perfil' },
   ]

@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(70);
+select plan(73);
 
 -- ---------- Ayudas ----------
 -- Actuar como un usuario (rol authenticated de Supabase) o como visitante sin sesión (anon).
@@ -146,11 +146,15 @@ select is(pg_temp.filas($$delete from actividades where notas = 'mía'$$), 1,
   'referente: borra lo que cargó');
 select is(pg_temp.filas($$delete from actividades$$), 0, 'referente: no borra lo que cargaron otros');
 select is((select count(*)::int from resumen_circuitos()), 14, 'referente: resumen de los 14 circuitos');
+select is((select count(*)::int from nombres_equipo()), 5, 'referente: ve los nombres del equipo');
+select is(pg_get_function_result('public.nombres_equipo'::regproc), 'TABLE(id uuid, nombre text, activo boolean)',
+  'nombres_equipo devuelve solo id, nombre y activo (sin email)');
 select pg_temp.como_sistema();
 
 -- ---------- Lector ----------
 select pg_temp.como('00000000-0000-0000-0000-00000000000f');
 select is((select count(*)::int from puntos), 0, 'lector: no ve puntos');
+select is((select count(*)::int from nombres_equipo()), 0, 'lector: no ve nombres del equipo');
 select is((select count(*)::int from referentes), 0, 'lector: no ve referentes');
 select is((select count(*)::int from actividades), 0, 'lector: no ve actividades');
 select is((select count(*)::int from reclamos), 0, 'lector: no ve reclamos');

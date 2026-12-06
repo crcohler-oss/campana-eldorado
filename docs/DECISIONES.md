@@ -74,3 +74,19 @@ Otras decisiones:
 
 - Los tiles se movieron de `prototipo/tiles` a `public/tiles` para que la app los sirva sin duplicarlos. El
   prototipo los toma de `../public/tiles`, así que hay que servirlo desde la raíz del repo.
+
+## Mapa (etapa 3)
+
+- **Catálogo del plano en la app**: contornos y etiquetas se leen de `datos/circuitos_barrios.json`,
+  empaquetado con la app (funciona sin señal y es la misma fuente que el seed). En la fase 2 pasan a PostGIS.
+- **Semáforo con los 14 circuitos para todos**: se calcula con `resumen_circuitos()` (números agregados), así
+  un coordinador o referente compara su circuito con el resto de la ciudad sin ver puntos ajenos.
+- **El lector no ve el mapa**: el mapa muestra puntos uno por uno; el lector solo ve números.
+- **Teléfono de un punto**: el campo "contacto" del prototipo ahora es un teléfono en `contactos_privados`, solo
+  visible y editable por el coordinador general, con casilla de consentimiento obligatoria.
+- **Cargado por**: lo pone la base (`creado_por`); el nombre sale de `nombres_equipo()`, que solo devuelve
+  id y nombre (sin email) y no está disponible para el lector.
+- **Circuito y barrio en la dirección** (`#/mapa?c=3&b=42`) para poder enlazar desde el tablero.
+- **CSV**: con BOM para que Excel respete las tildes, y las celdas que empiezan con `= + - @` se escapan para
+  que no se ejecuten como fórmulas al abrirlas en una planilla.
+- **Actualización en vivo** de los puntos con Supabase Realtime (respeta RLS).
